@@ -131,8 +131,8 @@ public class ChamberRewardTrigger : MonoBehaviour
         }
         if (choices.Count == 0) return;
 
-        GameObject chosenGem = choices[Random.Range(0, choices.Count)];
-        bool success = InventoryManager.Instance.AutoSlotSkillGem(chosenGem);
+        GameObject chosenGem = AccessoryEffects.PickSkillGem(choices[Random.Range(0, choices.Count)], choices, out int tier);
+        bool success = InventoryManager.Instance.AutoSlotSkillGem(chosenGem, tier); // a Quill-type accessory may upgrade it
 
         if (success)
         {

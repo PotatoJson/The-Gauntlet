@@ -42,6 +42,12 @@ public class GauntletMenu : MonoBehaviour
     [Header("Character Menu References")]
     [SerializeField] private GameObject characterScreenRoot;
 
+    [Header("Hell pause menu")]
+    [Tooltip("The hell-themed menu (Tools > Lobby > Build Pause Menu). Leave empty to bring the old card back: it's " +
+             "still here, only switched off.")]
+    [SerializeField] private PauseMenuStyle hellMenu;
+    private bool Hell => hellMenu != null;
+
     private bool _isPaused = false;
     private Vector2 _centerPosition = Vector2.zero;
     private float _offscreenPosX;
@@ -70,6 +76,47 @@ public class GauntletMenu : MonoBehaviour
         menuCanvas.SetActive(false);
         settingsPanel.gameObject.SetActive(false);
         gauntletImage.anchoredPosition = new Vector2(_offscreenPosX, 0);
+
+        // The hell menu stands in for the old card (kept, switched off): its first line, its button group.
+        // (Its own red wash replaces the old card's near-black dim, so the frozen game shows through.)
+        if (Hell)
+        {
+            gauntletImage.gameObject.SetActive(false);
+            hellMenu.gameObject.SetActive(true);
+            firstSelectedButton = hellMenu.FirstButton;
+            mainButtonsGroup = hellMenu.Group;
+            if (menuCanvas.TryGetComponent(out Image dim)) dim.enabled = false;
+        }
+
+        // The Restart button: the one in this menu's button group that calls RestartGame.
+        foreach (Button b in menuCanvas.GetComponentsInChildren<Button>(true))
+            for (int i = 0; i < b.onClick.GetPersistentEventCount(); i++)
+                if (b.onClick.GetPersistentMethodName(i) == nameof(RestartGame) && b.transform.parent.GetComponent<LayoutGroup>() != null)
+                    _restartButton = b;
+        if (_restartButton != null)
+            foreach (Button b in _restartButton.transform.parent.GetComponentsInChildren<Button>(true))
+                _navigation[b] = b.navigation;
+    }
+
+    private Button _restartButton;
+    private readonly Dictionary<Button, Navigation> _navigation = new Dictionary<Button, Navigation>();
+
+    // There's nothing to restart in the Library: the button goes, and the pad steps over the gap it leaves.
+    private void ShowRestart(bool show)
+    {
+        if (_restartButton == null) return;
+        _restartButton.gameObject.SetActive(show);
+        Navigation skip = _restartButton.navigation;
+        foreach (var pair in _navigation)
+        {
+            Navigation nav = pair.Value;
+            if (!show && nav.mode == Navigation.Mode.Explicit)
+            {
+                if (nav.selectOnDown == _restartButton) nav.selectOnDown = skip.selectOnDown;
+                if (nav.selectOnUp == _restartButton) nav.selectOnUp = skip.selectOnUp;
+            }
+            pair.Key.navigation = nav;
+        }
     }
 
     private void OnEnable()
@@ -104,7 +151,7 @@ public class GauntletMenu : MonoBehaviour
             }
         }
 
-        if (!_isPaused) return;
+        if (!_isPaused || ConfirmDialog.Busy) return;
 
         bool mouseMoved = Mouse.current != null && Mouse.current.delta.ReadValue().sqrMagnitude > 0.1f;
         bool keyboardPressed = Keyboard.current != null &&
@@ -190,8 +237,8 @@ public class GauntletMenu : MonoBehaviour
             return;
         }
 
-        // The shrine screen handles its own Escape.
-        if (ShrineUpgradeUI.IsOpen) return;
+        // The shrine screen and the give-up question handle their own Escape.
+        if (ShrineUpgradeUI.IsOpen || ConfirmDialog.Busy) return;
 
         if (characterScreenRoot != null && characterScreenRoot.activeSelf)
         {
@@ -225,9 +272,11 @@ public class GauntletMenu : MonoBehaviour
     public void PauseGame()
     {
         _isPaused = true;
-        UiSfxListener.PlayMenuSound("event:/UI/UI_Open");
+        if (Hell) MetaSounds.Play(MetaSounds.PauseOpen);
+        else UiSfxListener.PlayMenuSound("event:/UI/UI_Open");
         Time.timeScale = 0f;
         menuCanvas.SetActive(true);
+        ShowRestart(SceneManager.GetActiveScene().name != LobbyDirector.SceneName);
 
         // Reset main buttons interactability in case we were in character screen
         if (mainButtonsGroup != null)
@@ -253,6 +302,12 @@ public class GauntletMenu : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
+        if (Hell)
+        {
+            hellMenu.Open();
+            return;
+        }
+
         gauntletImage.anchoredPosition = new Vector2(_offscreenPosX, 0);
         gauntletImage.DOAnchorPos(_centerPosition, slideDuration)
             .SetEase(slideEase)
@@ -264,7 +319,8 @@ public class GauntletMenu : MonoBehaviour
     {
         _isPaused = false;
         _inventoryOnlyOpen = false;
-        UiSfxListener.PlayMenuSound("event:/UI/UI_Close");
+        if (Hell) MetaSounds.Play(MetaSounds.PauseClose);
+        else UiSfxListener.PlayMenuSound("event:/UI/UI_Close");
         //_uiMap.Disable();
 
         // Waits for the closing press to be released before gameplay input comes back.
@@ -278,23 +334,32 @@ public class GauntletMenu : MonoBehaviour
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
+        if (Hell)
+        {
+            hellMenu.Close(AfterClose);
+            return;
+        }
+
         Sequence exitSequence = DOTween.Sequence();
         exitSequence.Join(gauntletImage.DOAnchorPos(new Vector2(_offscreenPosX, 0), slideDuration * 0.8f).SetEase(Ease.InBack));
         exitSequence.Join(gauntletImage.DORotate(Vector3.zero, slideDuration * 0.8f).SetEase(Ease.InBack));
 
         exitSequence.SetUpdate(true);
-        exitSequence.OnComplete(() => {
-            menuCanvas.SetActive(false);
-            settingsPanel.gameObject.SetActive(false);
+        exitSequence.OnComplete(AfterClose);
+    }
 
-            // This lands half a second after Resume was pressed, by which point another menu (a
-            // reward screen, say) may already be open. Unfreezing time under it would let the game
-            // run behind the menu, so only restore it if nothing else is holding input.
-            bool anotherMenuOpen = GameplayInputGate.Instance != null &&
-                                   GameplayInputGate.Instance.IsSuspended;
+    private void AfterClose()
+    {
+        menuCanvas.SetActive(false);
+        settingsPanel.gameObject.SetActive(false);
 
-            if (!anotherMenuOpen) Time.timeScale = 1f;
-        });
+        // This lands a moment after Resume was pressed, by which point another menu (a
+        // reward screen, say) may already be open. Unfreezing time under it would let the game
+        // run behind the menu, so only restore it if nothing else is holding input.
+        bool anotherMenuOpen = GameplayInputGate.Instance != null &&
+                               GameplayInputGate.Instance.IsSuspended;
+
+        if (!anotherMenuOpen) Time.timeScale = 1f;
     }
 
     private void StartBreathing()
@@ -362,7 +427,8 @@ public class GauntletMenu : MonoBehaviour
                 settingsPanel.gameObject.SetActive(false);
 
                 menuCanvas.SetActive(true);
-                StartBreathing();
+                if (Hell) hellMenu.Open();
+                else StartBreathing();
 
                 if (InputHelper.IsGamepadLastUsed() && firstSelectedButton != null)
                 {
@@ -430,7 +496,27 @@ public class GauntletMenu : MonoBehaviour
         }
     }
     
-    public void RestartGame() { CleanupTweens();  Time.timeScale = 1f; SceneManager.LoadScene(SceneManager.GetActiveScene().name); }
+    /// <summary>
+    /// In a run, Restart means giving it up: asked first, then the run ends as a loss (its Soul Ink is kept, its gear
+    /// and Obols aren't) and the knight goes back to the Library. Anywhere else it just reloads the place.
+    /// </summary>
+    public void RestartGame()
+    {
+        if (RunTracker.LevelDepth(SceneManager.GetActiveScene().name) == 0)
+        {
+            CleanupTweens();
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            return;
+        }
+
+        ConfirmDialog.Ask(MetaUi.L("Meta_GiveUp_Title"), MetaUi.L("Meta_GiveUp_Body"), MetaUi.L("Meta_GiveUp_Yes"), MetaUi.L("Meta_GiveUp_No"), () =>
+        {
+            CleanupTweens();
+            MetaFlow.RunLost();
+            MetaFlow.GoToHub();
+        });
+    }
     public void ReturnToMainMenu() { CleanupTweens();  Time.timeScale = 1f; SceneManager.LoadScene("MainMenu"); ShowCursor(); }
     public void QuitGame() { Application.Quit(); }
 
@@ -451,6 +537,7 @@ public class GauntletMenu : MonoBehaviour
         {
             settingsPanel.DOKill();
         }
+        if (hellMenu != null) hellMenu.Kill();
     }
 
 }

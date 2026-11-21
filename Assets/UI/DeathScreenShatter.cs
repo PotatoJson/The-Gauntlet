@@ -125,11 +125,14 @@ public class DeathScreenShatter : MonoBehaviour
         }
     }
 
+    // "Try again": a run's death goes back to the Library (the run is already over, see PlayerHealth.HandleDeath);
+    // the tutorial just starts over.
     public void RestartGame()
     {
         Time.timeScale = 1f;
 
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        if (RunTracker.LevelDepth(SceneManager.GetActiveScene().name) > 0) MetaFlow.GoToHub();
+        else SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     public void ReturnToMainMenu()

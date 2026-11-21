@@ -71,6 +71,9 @@ public class ChamberData
 
 public class EnemySpawner : MonoBehaviour
 {
+    /// <summary>A room's last enemy fell (fired once per room). The run tracker pays Soul Ink for it.</summary>
+    public static event System.Action ChamberCleared;
+
     [Header("Global Enemy Prefabs")]
     public GameObject gruntPrefab;
     public GameObject elitePrefab;
@@ -337,6 +340,7 @@ public class EnemySpawner : MonoBehaviour
     {
         Debug.Log($"<color=green>Chamber Cleared: {chamber.chamberName}</color>");
         StoryDialogue.ChamberCleared();
+        ChamberCleared?.Invoke();
 
         // Every cleared room refills one potion. It used to come from the reward pickup, and the later levels have
         // few of those, so the hardest fights were the ones with no healing left. Before the save, so it keeps it.
@@ -344,10 +348,11 @@ public class EnemySpawner : MonoBehaviour
         if (player != null) player.AddPotion();
         InteractableHighlight.ShowNear(player != null ? player.transform.position : transform.position);
 
-        // Clearing a room IS the checkpoint. This is the only place the game saves.
+        // Clearing a room is a checkpoint (arriving in a level is the other). It's written once the doors (and the boss
+        // arena's rising floor) opened below have finished moving.
         if (SaveManager.Instance != null)
         {
-            SaveManager.Instance.RecordCheckpoint($"cleared '{chamber.chamberName}'");
+            SaveManager.Instance.RecordCheckpoint($"cleared '{chamber.chamberName}'", chamber.chamberDoorAnimators);
         }
 
         if (MetricsTracker.Instance != null)
@@ -438,9 +443,14 @@ public class EnemySpawner : MonoBehaviour
                 if (trigger != null) trigger.enabled = false;
             }
 
+            // Straight to how the clear left them (doors open, the boss floor risen), not replayed: the player is put
+            // back where they stood in the finished room, and a floor still rising would pass up through them.
             foreach (Animator doorAnim in chamber.chamberDoorAnimators)
             {
-                if (doorAnim != null) doorAnim.SetTrigger(chamber.doorOpenTrigger);
+                if (doorAnim == null) continue;
+                doorAnim.SetTrigger(chamber.doorOpenTrigger);
+                // A second at a time: the wait for the exit time, the transition, then the clip.
+                for (int step = 0; step < 20 && SaveManager.IsMoving(doorAnim); step++) doorAnim.Update(1f);
             }
 
             if (chamber.chamberRewardObject != null)

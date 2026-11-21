@@ -28,6 +28,12 @@ public class GauntletManager : MonoBehaviour
 
     private Transform _currentBracketTarget;
 
+    // Shown anywhere (a chest's choice, the inventory): the Compendium has seen it.
+    private void OnEnable()
+    {
+        if (LinkedGauntletData != null) MetaProgress.See(MetaProgress.Kind.Gauntlet, LinkedGauntletData.name);
+    }
+
     // Called by InventoryManager the exact moment it spawns!
     public void InitializeGauntlet(bool isPrimary, GauntletRarity rarity)
     {

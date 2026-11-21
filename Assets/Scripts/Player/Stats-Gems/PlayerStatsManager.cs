@@ -148,6 +148,9 @@ public class PlayerStatsManager : MonoBehaviour
         if (PrimaryGauntlet != null) allMods.AddRange(PrimaryGauntlet.GetAllActiveModifiers());
         if (SecondaryGauntlet != null) allMods.AddRange(SecondaryGauntlet.GetAllActiveModifiers());
 
+        // The Codex pages inscribed in the hub count as gems nobody can take off.
+        allMods.AddRange(MetaBonuses());
+
         retaliationTotal = 0f;
         executionerTotal = 0f;
         manaOnKillTotal = 0f;
@@ -184,6 +187,18 @@ public class PlayerStatsManager : MonoBehaviour
                 else _percentBonuses.Add(mod.StatType, mod.Amount);
             }
         }
+    }
+
+    private static IEnumerable<GemModifier> MetaBonuses()
+    {
+        float health = MetaCatalog.Amount(MetaCatalog.PageEffect.MaxHealth);
+        float damage = MetaCatalog.Amount(MetaCatalog.PageEffect.Damage);
+        float stamina = MetaCatalog.Amount(MetaCatalog.PageEffect.Stamina);
+        float mana = MetaCatalog.Amount(MetaCatalog.PageEffect.Mana);
+        if (health > 0f) yield return new GemModifier { StatType = StatModifierType.MaxHealth, MathType = ModifierMathType.Flat, Amount = health };
+        if (damage > 0f) yield return new GemModifier { StatType = StatModifierType.PhysicalDamage, MathType = ModifierMathType.Percentage, Amount = damage };
+        if (stamina > 0f) yield return new GemModifier { StatType = StatModifierType.MaxStamina, MathType = ModifierMathType.Flat, Amount = stamina };
+        if (mana > 0f) yield return new GemModifier { StatType = StatModifierType.MaxMana, MathType = ModifierMathType.Flat, Amount = mana };
     }
 
     private void CalculateOffensiveStats()

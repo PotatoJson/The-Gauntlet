@@ -25,13 +25,15 @@ public class LevelTransition : MonoBehaviour
             {
                 SteamAchievements.Unlock(SteamAchievements.RunComplete);
 
-                // ponytail: the ending plays at Hell's exit until the final boss exists.
-                StoryDialogue.TellEnding(() => SceneManager.LoadScene(nextLevelName));
+                // ponytail: the ending plays at Hell's exit until the final boss exists. Then back to the Library, won.
+                MetaFlow.RunWon();
+                StoryDialogue.TellEnding(() => MetaFlow.GoToHub());
                 return;
             }
 
-            // Load the scene specified in the inspector: the next level behind the loading screen, or straight to the menu.
-            if (nextLevelName == "MainMenu") SceneManager.LoadScene(nextLevelName);
+            // Load the scene specified in the inspector: the next level behind the loading screen. Hell's exit (set to
+            // the menu) leads to the Library instead: the run is over either way.
+            if (nextLevelName == "MainMenu") { MetaFlow.RunWon(); MetaFlow.GoToHub(); }
             else LoadingScreen.LoadLevel(nextLevelName);
         }
     }

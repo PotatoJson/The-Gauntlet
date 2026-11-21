@@ -10,6 +10,9 @@ public class EnemyProjectile : MonoBehaviour
     [Header("Impact")]
     [SerializeField] private ImpactFx impactPrefab;
     [SerializeField] private float impactRadius = 1.2f;
+    [Tooltip("Played instead where it strikes the player: the impact's shockwave is laid along the floor, which stood " +
+             "edge-on in mid-air. This one faces along the shot.")]
+    [SerializeField] private ImpactFx playerHitPrefab;
 
     /// <summary>What it does to the player. A scripted shot can set its own.</summary>
     public float Damage { get => damage; set => damage = value; }
@@ -74,7 +77,7 @@ public class EnemyProjectile : MonoBehaviour
         transform.position += _moveDirection * speed * Time.deltaTime;
     }
 
-    private void Burst()
+    private void Burst(Collider playerHit = null)
     {
         if (_burst) return;
         _burst = true;
@@ -82,6 +85,12 @@ public class EnemyProjectile : MonoBehaviour
         if (!spawnImpactOnHit || impactPrefab == null) return;
 
         FMODUnity.RuntimeManager.PlayOneShot("event:/Enemies/Fireball_Explode", transform.position);
+        if (playerHit != null && playerHitPrefab != null)
+        {
+            Vector3 at = playerHit.ClosestPoint(transform.position - _moveDirection * 0.5f);
+            Instantiate(playerHitPrefab, at, Quaternion.LookRotation(_moveDirection)).Play(impactRadius);
+            return;
+        }
         ImpactFx fx = Instantiate(impactPrefab, transform.position, Quaternion.identity);
         fx.Play(impactRadius);
     }
@@ -99,7 +108,7 @@ public class EnemyProjectile : MonoBehaviour
         {
             Debug.Log($"[EnemyProjectile] Damaging player for {damage} and destroying projectile.");
             playerHealth.TakeDamage(damage, 0, _instigator);
-            Burst();
+            Burst(other);
             Destroy(gameObject);
             return;
         }

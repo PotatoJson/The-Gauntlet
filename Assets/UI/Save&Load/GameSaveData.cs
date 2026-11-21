@@ -67,6 +67,15 @@ public class GameSaveData
     /// <summary>Shrines already used this run, so they stay spent after loading.</summary>
     public List<string> usedShrines = new List<string>();
 
+    /// <summary>
+    /// Written once what the last clear set moving had stopped (every save from this version on). Older saves
+    /// recorded the player before the boss arena's floor rose, so a resume carries them up with it.
+    /// </summary>
+    public bool settled;
+
+    /// <summary>The run as the meta game counts it (missing from older saves: <c>valid</c> is false).</summary>
+    public RunTracker.RunSnapshot run = new RunTracker.RunSnapshot();
+
     public bool IsUsable => saveVersion == CurrentVersion && !string.IsNullOrEmpty(sceneName);
 
     public UnityEngine.Vector3 GetPosition()

@@ -175,6 +175,7 @@ public class PlayerHealth : MonoBehaviour
 
     private void Start()
     {
+        MaxPotions += Mathf.RoundToInt(MetaCatalog.Amount(MetaCatalog.PageEffect.Potions)); // the Codex's Satchel page
         CurrentPotions = MaxPotions;
         _currentHealth = maxHealth;
         CurrentPoise = 0;
@@ -351,6 +352,13 @@ public class PlayerHealth : MonoBehaviour
         HitFeel.PlayerHit(damage, attacker);
         if (_currentHealth <= 0)
         {
+            // The Codex's Epilogue page: the death is struck out and the chapter goes on. (Not for hazards: he'd only
+            // die again in the same pit.)
+            if (RunTracker.Instance != null && RunTracker.Instance.TryRevive())
+            {
+                Revive();
+                return;
+            }
             RecordDeathAndDie(attacker, poiseDamage > 0 && IsKnockback(poiseDamage));
             return;
         }
@@ -361,6 +369,20 @@ public class PlayerHealth : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Damage over time from a hazard (lava): no flinch, no invincibility given, and a roll doesn't dodge it. No
+    /// Epilogue revive either: he'd only burn again where he stands.
+    /// </summary>
+    public void Burn(float amount, GameObject source)
+    {
+        if (IsDead || DebugInvincible || amount <= 0f) return;
+
+        _currentHealth = Mathf.Max(0f, _currentHealth - amount);
+        healthRecoveryTimer = healthRecoveryDelay;
+        OnHealthChanged?.Invoke(_currentHealth, maxHealth);
+        if (_currentHealth <= 0f) RecordDeathAndDie(source, false);
+    }
+
     /// <summary>Instant death from a hazard: invincibility and roll frames don't save the player.</summary>
     public void Kill(GameObject killer)
     {
@@ -369,6 +391,20 @@ public class PlayerHealth : MonoBehaviour
         _currentHealth = 0f;
         OnHealthChanged?.Invoke(_currentHealth, maxHealth);
         RecordDeathAndDie(killer, false);
+    }
+
+    private const float ReviveHealth = 0.5f;
+    private const float ReviveGrace = 2.5f;
+
+    private void Revive()
+    {
+        _currentHealth = maxHealth * ReviveHealth;
+        CurrentPoise = 0f;
+        isInvincible = true;
+        invincibilityTimer = ReviveGrace;
+        OnHealthChanged?.Invoke(_currentHealth, maxHealth);
+        OnPoiseChanged?.Invoke(CurrentPoise, _maxPoise);
+        EpilogueFx.Play(transform);
     }
 
     private void RecordDeathAndDie(GameObject attacker, bool knockedDown)
@@ -475,7 +511,10 @@ public class PlayerHealth : MonoBehaviour
     {
         // 0. The run is over, so the checkpoint save must go. Leaving it behind would let the
         //    player relaunch and resume from before they died.
-        if (SaveManager.Instance != null) SaveManager.Instance.DeleteSave();
+        //    In a run, that's the run lost: its numbers go to the meta save and its gear is gone (the death screen
+        //    leads back to the Library). In the tutorial it's only a retry.
+        if (RunTracker.LevelDepth(SceneManager.GetActiveScene().name) > 0) MetaFlow.RunLost();
+        else if (SaveManager.Instance != null) SaveManager.Instance.DeleteSave();
 
         // 1. No more input from here on: no moving, attacking or opening the pause menu over the death.
         //    Loading a level (restart or main menu) gives it back.

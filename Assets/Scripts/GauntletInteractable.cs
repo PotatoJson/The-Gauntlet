@@ -90,7 +90,10 @@ public class GauntletInteractable : MonoBehaviour
         RarityB = GetRandomRarity(PedestalLevel);
     }
 
-    private GauntletRarity GetRandomRarity(int level)
+    // The Codex's Fortune page can lift the roll a rarity.
+    private GauntletRarity GetRandomRarity(int level) => AccessoryEffects.Fortune(RollRarity(level));
+
+    private GauntletRarity RollRarity(int level)
     {
         float roll = Random.value;
 
@@ -148,8 +151,14 @@ public class GauntletInteractable : MonoBehaviour
         }
     }
 
+    private bool _shaped;
+
     private void OpenChoiceMenu()
     {
+        // The worn accessory has its say the first time the chest is opened, not when the level loads, so "the first
+        // chest" means the first one the player actually opens.
+        if (!_shaped) { _shaped = true; AccessoryEffects.ShapeGauntlets(this); }
+
         // The panel stays switched off until first use, so its Awake may not have run yet.
         GauntletChoiceUI choiceUI = GauntletChoiceUI.Instance != null ? GauntletChoiceUI.Instance : FindFirstObjectByType<GauntletChoiceUI>(FindObjectsInactive.Include);
         if (choiceUI != null)

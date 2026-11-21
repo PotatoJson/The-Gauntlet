@@ -156,9 +156,14 @@ public class MainMenuManager : MonoBehaviour
             MetricsTracker.Instance.StartNewRun();
         }
 
-        // A fresh run replaces any old one, so wipe the previous checkpoint.
+        // A fresh run replaces any old one, so wipe the previous checkpoint. The run it held still counts: it ends as a
+        // loss, so its rooms rank the worn accessory and the Library shows how it went.
         if (SaveManager.Instance != null)
         {
+            RunTracker run = RunTracker.Ensure();
+            GameSaveData abandoned = SaveManager.Instance.PeekSave();
+            if (!run.Active && abandoned != null) run.Restore(abandoned.run);
+            run.End(false);
             SaveManager.Instance.StartNewRun();
         }
 
@@ -172,9 +177,9 @@ public class MainMenuManager : MonoBehaviour
         Time.timeScale = 1f;
         StoryDialogue.NewRun();
 
-        // A first-timer lands in the tutorial (the bottom of the pit); after that, runs start in the Dungeon.
+        // A first-timer lands in the tutorial (the bottom of the pit); after that, in the Library, where runs start.
         ArrivalTutorial.ReplayFromMenu = false;
-        string firstScene = ArrivalTutorial.Done ? "Dungeon Level" : ArrivalTutorial.SceneName;
+        string firstScene = ArrivalTutorial.Done ? LobbyDirector.SceneName : ArrivalTutorial.SceneName;
 
         if (!withPrologue)
         {

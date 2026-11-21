@@ -16,6 +16,7 @@ public class LevelAmbience : MonoBehaviour
         { "Dungeon Level", "event:/Ambience/Amb_Dungeon" },
         { "Cave Level", "event:/Ambience/Amb_Cave" },
         { "Hell Level", "event:/Ambience/Amb_Hell" },
+        { LobbyDirector.SceneName, "event:/Ambience/Amb_Hell" }, // the Library hangs over the same abyss
     };
 
     private EventInstance _instance;

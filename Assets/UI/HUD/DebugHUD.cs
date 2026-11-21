@@ -207,6 +207,15 @@ public class DebugHUD : MonoBehaviour
             }
         }
         if (gems.Count > 0) BuildSection("Spawn gem", gems);
+
+        // The meta game (the Library's shops): Soul Ink to spend, and a clean slate.
+        BuildSection("Meta progress", new List<(string, UnityEngine.Events.UnityAction)>
+        {
+            ("Soul Ink +500", () => { MetaProgress.AddInk(500); MetaProgress.Save(); }),
+#if UNITY_EDITOR
+            ("Reset meta", () => { MetaProgress.ResetAll(); LobbyShelf.RefreshAll(); }),
+#endif
+        });
         RefreshToggles();
 
         rootGo.SetActive(false);

@@ -420,10 +420,10 @@ public class ArrivalTutorial : MonoBehaviour
             return;
         }
 
-        // The tutorial's level and gems were for practice: the run proper starts fresh, at level 1 with the plain
-        // gauntlets (an empty Backpack is what makes the Dungeon hand those out).
-        if (PersistentEquipment.Instance != null) PersistentEquipment.Instance.ResetForNewRun();
-        LoadingScreen.LoadLevel("Dungeon Level");
+        // The tutorial's level and gems were for practice. The portal opens on the Library, the hub between runs:
+        // runs start from its hellgate, fresh, at level 1 with the plain gauntlets.
+        MetaFlow.WipeRun();
+        MetaFlow.GoToHub();
     }
     #endregion
 

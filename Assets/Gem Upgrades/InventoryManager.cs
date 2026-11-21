@@ -1338,7 +1338,8 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
         AnimateSingleGemDrop(gem);
     }
 
-    public bool AutoSlotSkillGem(GameObject skillGemPrefab)
+    /// <param name="tier">0 = the gem's own tier; higher arrives already upgraded (a worn accessory's gift).</param>
+    public bool AutoSlotSkillGem(GameObject skillGemPrefab, int tier = 0)
     {
         GauntletManager primaryManager = primaryGauntlet.GetComponentInChildren<GauntletManager>();
         if (primaryManager != null && primaryManager.SkillSlot != null)
@@ -1350,6 +1351,7 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
             {
                 GameObject newGem = Instantiate(skillGemPrefab);
                 DraggableGem gemScript = newGem.GetComponent<DraggableGem>();
+                if (tier > 1) gemScript.Tier = tier;
                 gemScript.parentAfterDrag = skillSlot.transform;
                 skillSlot.SlotSkillGem(gemScript);
                 
@@ -1370,6 +1372,7 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
             {
                 GameObject newGem = Instantiate(skillGemPrefab);
                 DraggableGem gemScript = newGem.GetComponent<DraggableGem>();
+                if (tier > 1) gemScript.Tier = tier;
                 gemScript.parentAfterDrag = skillSlot.transform;
                 skillSlot.SlotSkillGem(gemScript);
                 

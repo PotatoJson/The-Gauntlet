@@ -156,7 +156,7 @@ public class RewardMenuManager : MonoBehaviour
         _isCurrentlyRewardPhase = true; // Set flag
         _isOverflowMode = false;
         SetupMenuExecution();
-        GenerateScatterRewards(3);
+        GenerateScatterRewards(_forcedRewards != null ? 3 : 3 + AccessoryEffects.ExtraStatGems()); // the Bookmark adds gems
     }
 
     public void OpenOverflowMenu(List<GameObject> overflowGemPrefabs)

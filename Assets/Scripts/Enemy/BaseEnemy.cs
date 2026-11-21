@@ -508,6 +508,7 @@ public abstract class BaseEnemy : MonoBehaviour
         if (visible)
         {
             _lastSeenPlayerPos = player.position;
+            if (!_hasSeenPlayer) MetaProgress.See(MetaProgress.Kind.Foe, GetType().Name); // the Compendium's bestiary
             _hasSeenPlayer = true;
             isSearching = false;
         }

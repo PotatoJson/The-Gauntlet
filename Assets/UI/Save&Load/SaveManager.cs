@@ -7,7 +7,8 @@ using UnityEngine.SceneManagement;
 /// Owns the single checkpoint save. It bootstraps itself, so no scene needs to contain it and
 /// no prefab needs wiring up: the first scene that loads creates it and it survives from there.
 ///
-/// The save is written at exactly one moment: when a chamber is cleared. Nothing else writes it.
+/// The save is written at two moments: when a chamber is cleared (once what the clear set moving has
+/// stopped), and on arriving in a level of the run. Nothing else writes it.
 /// It exists so a player who quits mid-session can be put back where they were, so there is no
 /// manual save and no load menu; the main menu's Play button resumes it.
 ///
@@ -72,35 +73,78 @@ public class SaveManager : MonoBehaviour
         Instance = null;
     }
 
-    // Only tracks where we are. Changing level is deliberately NOT a checkpoint.
+    // Arriving in a level of the run (through the last one's portal, or from the hellgate) is a checkpoint, so quitting
+    // on the far side of a portal resumes there rather than back in the room the last save was written in.
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         _currentSceneName = scene.name;
+        if (!_isRestoring && RunTracker.LevelDepth(scene.name) > 0) StartCoroutine(SaveOnArrival(scene.name));
+    }
+
+    private IEnumerator SaveOnArrival(string scene)
+    {
+        // Once the player has landed and has control: by then the gear is back on and they stand on the spawn point.
+        yield return null;
+        PlayerSpawnTeleportEffect spawn = FindFirstObjectByType<PlayerSpawnTeleportEffect>();
+        for (float waited = 0f; spawn != null && spawn.IsPlaying && waited < MaxSettleSeconds; waited += Time.unscaledDeltaTime)
+            yield return null;
+
+        if (!_isRestoring && !_checkpointQueued && scene == _currentSceneName) WriteCheckpoint($"arrived in '{scene}'");
     }
 
     #region Checkpoints
 
     /// <summary>
-    /// The one and only way a save gets written. Called by EnemySpawner when a chamber is cleared.
+    /// Called by EnemySpawner when a chamber is cleared.
     ///
     /// The write is deferred to the end of the frame because the caller is still changing the
     /// world when it fires (opening doors, spawning the reward), and the snapshot needs their
     /// final state.
     /// </summary>
-    public void RecordCheckpoint(string reason)
+    /// <param name="settle">
+    /// What the clear set moving (the chamber's doors, the boss arena's rising floor). The save waits for them to
+    /// finish, so the player's position is recorded in the room as it ends up: a resume snaps them straight to their
+    /// end state, and a position taken before the boss floor rose put the player under it, into the spikes.
+    /// </param>
+    public void RecordCheckpoint(string reason, IList<Animator> settle = null)
     {
         if (_isRestoring || _checkpointQueued) return;
 
         _checkpointQueued = true;
-        StartCoroutine(WriteCheckpointAtEndOfFrame(reason));
+        StartCoroutine(WriteCheckpointWhenSettled(reason, settle));
     }
 
-    private IEnumerator WriteCheckpointAtEndOfFrame(string reason)
+    private IEnumerator WriteCheckpointWhenSettled(string reason, IList<Animator> settle)
     {
-        yield return null;
+        string scene = _currentSceneName;
+        yield return null; // the trigger is set this frame; the transition starts on the next
+
+        for (float waited = 0f; waited < MaxSettleSeconds && StillMoving(settle); waited += Time.unscaledDeltaTime)
+            yield return null;
 
         _checkpointQueued = false;
-        if (!_isRestoring) WriteCheckpoint(reason);
+        if (!_isRestoring && scene == _currentSceneName) WriteCheckpoint(reason);
+    }
+
+    private const float MaxSettleSeconds = 10f;
+
+    private static bool StillMoving(IList<Animator> animators)
+    {
+        if (animators == null) return false;
+        foreach (Animator a in animators) if (IsMoving(a)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// True while an animator has somewhere still to go: a trigger not yet taken (the boss floor's transition waits for
+    /// an exit time first), a transition, or a clip not yet played through.
+    /// </summary>
+    public static bool IsMoving(Animator a)
+    {
+        if (a == null || !a.isActiveAndEnabled || a.runtimeAnimatorController == null) return false;
+        foreach (AnimatorControllerParameter p in a.parameters)
+            if (p.type == AnimatorControllerParameterType.Trigger && a.GetBool(p.nameHash)) return true;
+        return a.IsInTransition(0) || a.GetCurrentAnimatorStateInfo(0).normalizedTime < 1f;
     }
 
     private bool WriteCheckpoint(string reason)
@@ -122,6 +166,7 @@ public class SaveManager : MonoBehaviour
 
         GameSaveData data = Capture(health);
         bool written = SaveSystem.Write(data);
+        MetaProgress.Save(); // the ink, Compendium and accessory picks that go with this checkpoint
 
         if (written)
         {
@@ -187,6 +232,7 @@ public class SaveManager : MonoBehaviour
         {
             sceneName = _currentSceneName,
             visitedLevels = new List<string>(_visitedLevels),
+            settled = true,
         };
 
         // --- Stats ---
@@ -209,6 +255,9 @@ public class SaveManager : MonoBehaviour
 
         // Keep the telemetry run ID so quitting and resuming stays one run in the sheet.
         if (MetricsTracker.Instance != null) data.runID = MetricsTracker.Instance.CurrentRunID;
+
+        // The meta game's view of the run, so a resume doesn't refill revives or re-arm the accessory.
+        if (RunTracker.Instance != null) data.run = RunTracker.Instance.Snapshot();
 
         // --- Chamber progress ---
         EnemySpawner[] spawners = FindObjectsByType<EnemySpawner>(FindObjectsSortMode.None);
@@ -314,12 +363,33 @@ public class SaveManager : MonoBehaviour
         PlayerMana mana = FindFirstObjectByType<PlayerMana>();
         if (mana != null) mana.RestoreState(data.currentMana);
 
-        // 4. Position. This runs last so it overrides the PlayerSpawn teleport that
-        //    PlayerPersistence performs on every scene load.
-        if (health != null) health.TeleportTo(data.GetPosition(), data.playerYaw);
+        // 4. Chamber progress: cleared rooms go straight to how they ended (doors open, the boss floor risen), so
+        //    the room is in its final shape before the player is put into it.
+        //    Saves from before the checkpoint waited for that recorded the player on the floor as it was when the
+        //    room was cleared: whatever they stood on is noted first, and they go wherever it goes.
+        Vector3 at = data.GetPosition();
+        Transform stoodOn = null;
+        Vector3 stoodOnFrom = default;
+        if (!data.settled)
+        {
+            Physics.SyncTransforms();
+            if (Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 2.5f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                stoodOn = hit.transform;
+                stoodOnFrom = stoodOn.position;
+            }
+        }
 
-        // 5. Chamber progress.
         RestoreChambers(data);
+        Physics.SyncTransforms();
+        if (stoodOn != null) at += stoodOn.position - stoodOnFrom;
+
+        // 5. Position. This runs last so it overrides the PlayerSpawn teleport that
+        //    PlayerPersistence performs on every scene load.
+        if (health != null) health.TeleportTo(at, data.playerYaw);
+
+        // 6. The run as the meta game counts it: kills, rooms, revives left, the accessory's pick.
+        if (data.run != null && data.run.valid) RunTracker.Ensure().Restore(data.run);
 
         _currentSceneName = data.sceneName;
         if (!_visitedLevels.Contains(_currentSceneName)) _visitedLevels.Add(_currentSceneName);

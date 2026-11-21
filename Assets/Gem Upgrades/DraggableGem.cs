@@ -93,7 +93,11 @@ public class DraggableGem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
     // socket, straight once it is picked up or sitting on the board.
     private void OnTransformParentChanged() => transform.localRotation = Quaternion.identity;
 
-    private void OnEnable() => transform.localRotation = Quaternion.identity; // parent changes aren't reported while inactive
+    private void OnEnable()
+    {
+        transform.localRotation = Quaternion.identity; // parent changes aren't reported while inactive
+        if (LinkedGemData != null) MetaProgress.See(MetaProgress.Kind.Gem, LinkedGemData.name); // the Compendium
+    }
 
     private void Start()
     {

@@ -6259,7 +6259,7 @@ GameObject:
   - component: {fileID: 280394332}
   - component: {fileID: 280394336}
   m_Layer: 0
-  m_Name: Death Box CH4
+  m_Name: Lava Pool CH4
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -6367,10 +6367,13 @@ MonoBehaviour:
   m_GameObject: {fileID: 280394331}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f65588265c5285f40af8182a7cc52061, type: 3}
+  m_Script: {fileID: 11500000, guid: 0490b568228fe6349be03c06a9e0ad98, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DeathZone
-  killsPlayer: 0
+  m_EditorClassIdentifier: Assembly-CSharp::LavaPool
+  wadeDepth: 0.6
+  burnPerSecond: 0.3
+  maxClimb: 7
+  burnFxPrefab: {fileID: 7668655456832378792, guid: 840d439d353db0246a7d737bf8f4a993, type: 3}
 --- !u!1001 &283802201
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9317,6 +9320,103 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8845719574223813643, guid: 47101ffc410470a46bff41cbe404043f, type: 3}
   m_PrefabInstance: {fileID: 486342005}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &486431303
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 486431304}
+  - component: {fileID: 486431305}
+  m_Layer: 0
+  m_Name: Lantern Light
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &486431304
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 486431303}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.94, y: 2, z: -0.25}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2098425114}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!108 &486431305
+Light:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 486431303}
+  m_Enabled: 1
+  serializedVersion: 12
+  m_Type: 2
+  m_Color: {r: 1, g: 0.65, b: 0.3, a: 1}
+  m_Intensity: 3
+  m_Range: 6
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_CookieSize2D: {x: 0.5, y: 0.5}
+  m_Shadows:
+    m_Type: 0
+    m_Resolution: -1
+    m_CustomResolution: -1
+    m_Strength: 1
+    m_Bias: 0.05
+    m_NormalBias: 0.4
+    m_NearPlane: 0.2
+    m_CullingMatrixOverride:
+      e00: 1
+      e01: 0
+      e02: 0
+      e03: 0
+      e10: 0
+      e11: 1
+      e12: 0
+      e13: 0
+      e20: 0
+      e21: 0
+      e22: 1
+      e23: 0
+      e30: 0
+      e31: 0
+      e32: 0
+      e33: 1
+    m_UseCullingMatrixOverride: 0
+  m_Cookie: {fileID: 0}
+  m_DrawHalo: 0
+  m_Flare: {fileID: 0}
+  m_RenderMode: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingLayerMask: 1
+  m_Lightmapping: 4
+  m_LightShadowCasterMode: 0
+  m_AreaSize: {x: 1, y: 1}
+  m_BounceIntensity: 1
+  m_ColorTemperature: 6570
+  m_UseColorTemperature: 0
+  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_UseBoundingSphereOverride: 0
+  m_UseViewFrustumForShadowCasterCull: 1
+  m_ForceVisible: 0
+  m_ShadowRadius: 0
+  m_ShadowAngle: 0
+  m_LightUnit: 1
+  m_LuxAtDistance: 1
+  m_EnableSpotReflector: 1
 --- !u!1 &491664079
 GameObject:
   m_ObjectHideFlags: 0
@@ -21926,6 +22026,7 @@ MonoBehaviour:
   - chamberName: Chamber1
     spawnOnStart: 1
     chamberTriggers: []
+    randomizeEncounter: 1
     gruntSpawnPoints: {fileID: 1537506435}
     eliteSpawnPoints: {fileID: 932243702}
     peeperSpawnPoints: {fileID: 1276226030}
@@ -21946,6 +22047,7 @@ MonoBehaviour:
     spawnOnStart: 0
     chamberTriggers:
     - {fileID: 649263029}
+    randomizeEncounter: 1
     gruntSpawnPoints: {fileID: 923444525}
     eliteSpawnPoints: {fileID: 1617546018}
     peeperSpawnPoints: {fileID: 0}
@@ -21965,6 +22067,7 @@ MonoBehaviour:
     spawnOnStart: 0
     chamberTriggers:
     - {fileID: 661004890}
+    randomizeEncounter: 1
     gruntSpawnPoints: {fileID: 1372034370}
     eliteSpawnPoints: {fileID: 228093683}
     peeperSpawnPoints: {fileID: 136816610}
@@ -21985,6 +22088,7 @@ MonoBehaviour:
     chamberTriggers:
     - {fileID: 528266048}
     - {fileID: 116348863}
+    randomizeEncounter: 1
     gruntSpawnPoints: {fileID: 418088487}
     eliteSpawnPoints: {fileID: 505641347}
     peeperSpawnPoints: {fileID: 0}
@@ -22004,6 +22108,7 @@ MonoBehaviour:
     spawnOnStart: 0
     chamberTriggers:
     - {fileID: 691346437}
+    randomizeEncounter: 1
     gruntSpawnPoints: {fileID: 0}
     eliteSpawnPoints: {fileID: 0}
     peeperSpawnPoints: {fileID: 0}
@@ -22023,6 +22128,10 @@ MonoBehaviour:
     activeEnemies: []
   enemyHealthMultiplier: 1.25
   enemyDamageMultiplier: 1.15
+  encounterBudgetVariance: 0.15
+  enemiesPerWave: 7
+  maxWaves: 3
+  nextWaveAt: 1
 --- !u!4 &1293063542
 Transform:
   m_ObjectHideFlags: 0
@@ -29621,7 +29730,7 @@ GameObject:
   - component: {fileID: 1763066477}
   - component: {fileID: 1763066481}
   m_Layer: 0
-  m_Name: Death Box BCH
+  m_Name: Lava Pool BCH
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -29729,10 +29838,13 @@ MonoBehaviour:
   m_GameObject: {fileID: 1763066476}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f65588265c5285f40af8182a7cc52061, type: 3}
+  m_Script: {fileID: 11500000, guid: 0490b568228fe6349be03c06a9e0ad98, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DeathZone
-  killsPlayer: 0
+  m_EditorClassIdentifier: Assembly-CSharp::LavaPool
+  wadeDepth: 0.6
+  burnPerSecond: 0.3
+  maxClimb: 7
+  burnFxPrefab: {fileID: 7668655456832378792, guid: 840d439d353db0246a7d737bf8f4a993, type: 3}
 --- !u!1 &1766577633
 GameObject:
   m_ObjectHideFlags: 0
@@ -32534,6 +32646,68 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2593791109173705674, guid: 14fecc2e00953cf4db4c710dcbd61915, type: 3}
   m_PrefabInstance: {fileID: 1959449716}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &1960929565
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2098425114}
+    m_Modifications:
+    - target: {fileID: 1064981937141255198, guid: 318ba9940420ea24e9cc71421d36cbe6, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1064981937141255198, guid: 318ba9940420ea24e9cc71421d36cbe6, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1064981937141255198, guid: 318ba9940420ea24e9cc71421d36cbe6, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1064981937141255198, guid: 318ba9940420ea24e9cc71421d36cbe6, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1064981937141255198, guid: 318ba9940420ea24e9cc71421d36cbe6, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1064981937141255198, guid: 318ba9940420ea24e9cc71421d36cbe6, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1064981937141255198, guid: 318ba9940420ea24e9cc71421d36cbe6, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1064981937141255198, guid: 318ba9940420ea24e9cc71421d36cbe6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1064981937141255198, guid: 318ba9940420ea24e9cc71421d36cbe6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1064981937141255198, guid: 318ba9940420ea24e9cc71421d36cbe6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3376512297534571251, guid: 318ba9940420ea24e9cc71421d36cbe6, type: 3}
+      propertyPath: m_Name
+      value: Peddler Model
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 318ba9940420ea24e9cc71421d36cbe6, type: 3}
+--- !u!4 &1960929566 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1064981937141255198, guid: 318ba9940420ea24e9cc71421d36cbe6, type: 3}
+  m_PrefabInstance: {fileID: 1960929565}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1965036814
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -32857,7 +33031,7 @@ GameObject:
   - component: {fileID: 1978917860}
   - component: {fileID: 1978917864}
   m_Layer: 0
-  m_Name: Death Box CH1
+  m_Name: Lava Pool CH1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -32965,10 +33139,13 @@ MonoBehaviour:
   m_GameObject: {fileID: 1978917859}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f65588265c5285f40af8182a7cc52061, type: 3}
+  m_Script: {fileID: 11500000, guid: 0490b568228fe6349be03c06a9e0ad98, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DeathZone
-  killsPlayer: 0
+  m_EditorClassIdentifier: Assembly-CSharp::LavaPool
+  wadeDepth: 0.6
+  burnPerSecond: 0.3
+  maxClimb: 7
+  burnFxPrefab: {fileID: 7668655456832378792, guid: 840d439d353db0246a7d737bf8f4a993, type: 3}
 --- !u!1001 &1984418955
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -35103,6 +35280,105 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8433220265160908733, guid: d9dfc290b7f283c42829dccd88d56d3d, type: 3}
   m_PrefabInstance: {fileID: 2098358001}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2098425112
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2098425114}
+  - component: {fileID: 2098425113}
+  m_Layer: 0
+  m_Name: Peddler
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2098425113
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2098425112}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 23c9a7fc956731b45a65277fffbc7ebe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ShopInteractable
+  promptPrefab: {fileID: 9115048475440569668, guid: f76d0e31b7321d04cb0adc71aa8dd8f4, type: 3}
+  interactionRadius: 4
+  promptHeight: 3.2
+  spots:
+  - {x: 62.71614, y: 1.1299486, z: 62.408}
+  - {x: -34.618, y: -5.412145, z: 213.4824}
+  - {x: -80.196625, y: 1.3539329, z: 63.287064}
+  - {x: -14.577969, y: 1.6799488, z: -16.047165}
+  - {x: -11.118998, y: -2.7814634, z: 122.48459}
+  - {x: -32.433327, y: 2.6165204, z: 33.624386}
+  - {x: -63.914738, y: -2.5187852, z: 111.1925}
+  - {x: -34.752598, y: -2.321681, z: 162.6083}
+  - {x: 28.381987, y: 1.1299487, z: 90.67029}
+  - {x: 16.376247, y: 1.6799486, z: 14.841835}
+  - {x: -27.98867, y: -2.2624376, z: 94.47341}
+  - {x: -63.70348, y: 1.0639007, z: 36.80062}
+  - {x: 40.96577, y: 1.7634668, z: 28.474888}
+  - {x: -11.328067, y: 2.045045, z: 14.199268}
+  - {x: 12.485805, y: 1.9551368, z: -14.043531}
+  - {x: -37.28685, y: -2.4042068, z: 119.76446}
+  - {x: -49.42988, y: 1.0722322, z: 57.81482}
+  - {x: -35.429855, y: -2.3755255, z: 188.81297}
+  - {x: -48.8423, y: -2.321681, z: 144.42664}
+  - {x: -19.052017, y: -2.321681, z: 147.72052}
+  - {x: 46.06666, y: 1.1190728, z: 49.328564}
+  - {x: -16.945053, y: -2.3857815, z: 173.36539}
+  - {x: 1.2464434, y: 4.000038, z: 28.668798}
+  - {x: -8.211332, y: -2.391214, z: 103.577324}
+  yaws:
+  - 12.432426
+  - 0.89345425
+  - 341.62274
+  - 274.71722
+  - 59.7086
+  - 269.26282
+  - 247.16061
+  - 53.310028
+  - 248.39944
+  - 10.794325
+  - 122.65714
+  - 155.18652
+  - 90.01017
+  - 10.886398
+  - 75.419876
+  - 84.067085
+  - 23.614769
+  - 352.42334
+  - 146.30255
+  - 304.74973
+  - 275.22122
+  - 125.952415
+  - 78.95945
+  - 105.100716
+--- !u!4 &2098425114
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2098425112}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0.10828067, z: 0, w: 0.99412036}
+  m_LocalPosition: {x: 62.71614, y: 1.1299486, z: 62.408}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1960929566}
+  - {fileID: 486431304}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2098620788
 GameObject:
   m_ObjectHideFlags: 0
@@ -35831,3 +36107,4 @@ SceneRoots:
   - {fileID: 924872897}
   - {fileID: 1338436536}
   - {fileID: 1826603968}
+  - {fileID: 2098425114}
