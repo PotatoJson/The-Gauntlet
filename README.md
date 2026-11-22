@@ -72,7 +72,7 @@ flowchart LR
     L[The Library] -->|Hellgate: Descend| D[Dungeon<br/>Brutus]
     D --> C[Caves<br/>Pergius] --> H[Hell<br/>The Unfinished Knight]
     H -->|Ending| L
-    D & C & H -->|Death| L
+    D & C & H -->|Death, or giving up| L
     L -->|Spend Soul Ink| L
 ```
 
@@ -115,14 +115,14 @@ With a **Guard** gauntlet on, the roll button blocks and parries. With a **Swift
 | Damage | 10, plus the hand's own gauntlet (10 plain, 15 elemental) |
 | Stamina | 100, back at 60 per second after 1.5 s without spending |
 | Mana | 100, back at 1.2 per second |
-| Poise | 100, back at 15 per second after 10 s |
+| Poise | Breaks at 100; drains at 15 per second after 10 s without a hit |
 | Potions | 5, each heals 35. Every cleared room gives one back |
 
 **Movement.** Walk 5 m/s, sprint 9 m/s (hold the roll button for 0.2 s). Jump 2 m high with 0.15 s of coyote time. Roll lasts 0.75 s; it's safe from 0.10 s to 0.45 s and can be cancelled into other actions near its end. Rolling and jumping have an input buffer. A fall out of the map puts him back on the last solid ground, not at the start of the level.
 
 **Stamina only matters in a fight.** For 5 s after combat, punches, rolls (15), jumps (10) and sprinting (15 per second) cost stamina; out of combat everything is free. He can act with any stamina left at all, but not with none.
 
-**Poise and knockdown.** Hits wear poise down; breaking it staggers him, a big enough hit knocks him down (with a short slow motion). Being hit gives 0.5 s of safety.
+**Poise and knockdown.** Hits fill his poise meter: each makes him flinch, a full one staggers him, and a single hit of 50 poise damage or more knocks him down (with a short slow motion). Being hit gives 0.5 s of safety.
 
 **Locking on** holds the camera on an enemy, keeps punches facing it and turns movement into strafing. It can be switched between targets and lets go when the enemy is out of sight for too long.
 
@@ -356,7 +356,7 @@ Base values, before the level's multipliers (Dungeon 1× / 1×, Caves 1.25× hea
 
 **They fight as a pack (Combat Director).** Only 2 to 4 enemies may attack at once (at least 3 in Hell), the number wandering every 8-12 s; the rest circle at about 6 m and wait. Tokens rotate, flankers get priority, and no two start on the same frame. One more attacker presses while the player drinks a potion, charges a heavy or runs low on stamina, and swings aren't thrown into a roll.
 
-**Awareness.** They see, lose sight of and search for the player (3 s), alert each other within 14 m, and wander when idle. A kill with the last enemies hiding makes the survivors glow through walls after a while, until one is in sight.
+**Awareness.** They see, lose sight of and search for the player (3 s), alert each other within 14 m, and wander when idle. When only a handful are left and none has died for a while, the rest glow through walls until one is in sight.
 
 **Hit stun** builds and then gives immunity, so nothing can be locked forever. Heavier enemies resist wind.
 
@@ -393,7 +393,7 @@ All bosses enter in a cutscene as an **untextured statue that paints itself in**
 | **Caves** | 4 | Pergius | 1.25× / 1.15× |
 | **Hell** | 4 | The Unfinished Knight | 1.5× / 1.3× |
 
-**Encounters are rolled each run** (`EncounterRoller`). The scene's spawn points decide how many enemies a room has, where they stand and how hard it is. The roll fills every point again with a new mix whose total cost stays within 15% of what was placed, leaning towards the types that room was built with. Rooms of more than about 9 come in waves of about 7 (at most 3), and the next wave starts when one enemy is left. A room can opt out and keep its placed enemies.
+**Encounters are rolled each run** (`EncounterRoller`). The scene's spawn points decide how many enemies a room has, where they stand and how hard it is. The roll fills every point again with a new mix whose total cost stays within 15% of what was placed, leaning towards the types that room was built with. Rooms of more than about 9 come in waves of about 7 (at most 3), and the next wave starts when one enemy is left. A room can opt out and keep its placed enemies (one in the Dungeon does).
 
 **Layouts vary too.** A room's props can have several versions, one picked per run (`RandomLayout`).
 
