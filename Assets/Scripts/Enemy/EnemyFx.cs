@@ -111,17 +111,28 @@ public static class EnemyFx
     public static TrailRenderer BladeTrail(GameObject sword)
     {
         GameObject prefab = Load("BladeTrailFx");
-        MeshFilter blade = sword != null ? sword.GetComponentInChildren<MeshFilter>(true) : null;
-        if (prefab == null || blade == null || blade.sharedMesh == null) return null;
+        if (prefab == null || !BladeTip(sword, out Transform blade, out Vector3 tip)) return null;
+        return Object.Instantiate(prefab, tip, Quaternion.identity, blade).GetComponent<TrailRenderer>();
+    }
+
+    /// <summary>Where a sword's point is (in the world), and the part of it that carries it.</summary>
+    public static bool BladeTip(GameObject sword, out Transform blade, out Vector3 tip)
+    {
+        blade = null;
+        tip = Vector3.zero;
+        MeshFilter mesh = sword != null ? sword.GetComponentInChildren<MeshFilter>(true) : null;
+        if (mesh == null || mesh.sharedMesh == null) return false;
 
         // The blade runs along the mesh's longest axis, and the grip sits near the origin, so the tip is the far end.
-        Bounds bounds = blade.sharedMesh.bounds;
+        Bounds bounds = mesh.sharedMesh.bounds;
         Vector3 size = bounds.size;
         int axis = size.x > size.y && size.x > size.z ? 0 : size.y > size.z ? 1 : 2;
-        Vector3 tip = bounds.center;
+        tip = bounds.center;
         tip[axis] += Mathf.Sign(bounds.center[axis]) * bounds.extents[axis];
 
-        return Object.Instantiate(prefab, blade.transform.TransformPoint(tip), Quaternion.identity, blade.transform).GetComponent<TrailRenderer>();
+        blade = mesh.transform;
+        tip = blade.TransformPoint(tip);
+        return true;
     }
 
     // The floor below a point; characters standing there don't count as floor.

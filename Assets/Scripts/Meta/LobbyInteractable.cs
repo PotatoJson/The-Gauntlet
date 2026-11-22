@@ -2,7 +2,7 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Localization;
+using UnityEngine.UI;
 
 /// <summary>
 /// Something in the Library the knight can walk up to: the Scribe (the Codex), the Binder (accessories) or the
@@ -25,7 +25,8 @@ public class LobbyInteractable : MonoBehaviour
     private GameObject _prompt;
     private TMP_Text _promptText;
     private bool _inRange;
-    private TextMeshPro _bubble;
+    private TMP_Text _bubble;
+    private CanvasGroup _bubbleGroup;
     private Coroutine _speaking;
     private float _baseYaw;
     private static int _lineIndex;
@@ -50,19 +51,17 @@ public class LobbyInteractable : MonoBehaviour
 
     private void BuildBubble()
     {
-        var go = new GameObject("Says");
+        var go = new GameObject("Says", typeof(RectTransform));
         go.transform.SetParent(transform, false);
         go.transform.localPosition = Vector3.up * bubbleHeight;
-        _bubble = go.AddComponent<TextMeshPro>();
-        if (MetaUi.Font != null) _bubble.font = MetaUi.Font;
-        _bubble.fontSize = 1.2f;
-        _bubble.alignment = TextAlignmentOptions.Center;
+        go.AddComponent<WorldLabel>();
+
+        Image strip = MetaUi.Image("Strip", go.transform, null, Vector2.zero);
+        strip.color = new Color(0.05f, 0.015f, 0.03f, 0.62f);
+        _bubbleGroup = strip.gameObject.AddComponent<CanvasGroup>();
+        _bubbleGroup.alpha = 0f;
+        _bubble = MetaUi.Text("Words", strip.transform, Vector2.zero, new Vector2(560f, 200f), 27f, TextAlignmentOptions.Center);
         _bubble.color = kind == Kind.Scribe ? new Color(1f, 0.75f, 0.45f) : new Color(1f, 0.88f, 0.6f);
-        _bubble.outlineWidth = 0.2f;
-        _bubble.outlineColor = new Color32(20, 4, 8, 255);
-        _bubble.rectTransform.sizeDelta = new Vector2(4.2f, 1.6f);
-        _bubble.enableAutoSizing = false;
-        _bubble.textWrappingMode = TextWrappingModes.Normal;
         _bubble.text = "";
     }
 
@@ -104,8 +103,6 @@ public class LobbyInteractable : MonoBehaviour
             faceTowards.eulerAngles = e;
         }
 
-        if (_bubble != null && Camera.main != null) _bubble.transform.rotation = Camera.main.transform.rotation;
-
         if (_inRange && _interact != null && _interact.WasPressedThisFrame() && Time.timeScale > 0f) Use();
     }
 
@@ -129,9 +126,9 @@ public class LobbyInteractable : MonoBehaviour
         string who = kind == Kind.Scribe ? "Scribe" : "Binder";
         // The first time, an introduction; after a run, a word about it; otherwise one of the idle lines.
         string metKey = "Meta_Met_" + who;
-        if (PlayerPrefs.GetInt(metKey, 0) == 0)
+        if (!MetaProgress.Flag(metKey))
         {
-            PlayerPrefs.SetInt(metKey, 1);
+            MetaProgress.SetFlag(metKey);
             return MetaUi.L("Meta_" + who + "_First");
         }
         if (MetaProgress.Runs > 0 && Random.value < 0.35f)
@@ -151,7 +148,8 @@ public class LobbyInteractable : MonoBehaviour
         Speaker voice = kind == Kind.Scribe ? Speaker.Shrine : Speaker.Brutus; // an airy voice, and a gruff one
         _bubble.text = line;
         _bubble.maxVisibleCharacters = 0;
-        _bubble.alpha = 1f;
+        ((RectTransform)_bubbleGroup.transform).sizeDelta = _bubble.GetPreferredValues(line, 560f, 0f) + new Vector2(28f, 14f);
+        _bubbleGroup.alpha = 1f;
         for (int i = 0; i < line.Length; i++)
         {
             _bubble.maxVisibleCharacters = i + 1;
@@ -161,9 +159,10 @@ public class LobbyInteractable : MonoBehaviour
         yield return new WaitForSeconds(3.5f);
         for (float t = 1f; t > 0f; t -= Time.deltaTime * 2f)
         {
-            _bubble.alpha = t;
+            _bubbleGroup.alpha = t;
             yield return null;
         }
+        _bubbleGroup.alpha = 0f;
         _bubble.text = "";
         _speaking = null;
     }

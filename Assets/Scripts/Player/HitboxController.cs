@@ -123,8 +123,8 @@ public class HitboxController : MonoBehaviour
 
                 // Passive skill gem in this fist's gauntlet: burn / chain lightning / frost.
                 AttackPassiveEffects.OnHit(_passive, enemyScript, _currentDamage, _currentAttackType, this);
-                // Two gauntlets of different elements: this fist's element meets the other fist's mark.
-                ElementReactions.OnPunch(this, _element, _passive, enemyScript, _currentDamage);
+                // Two gauntlets of different elements: this one's builds up, and reacts with the other's.
+                ElementReactions.OnPunch(this, _element, _passive, enemyScript, _currentDamage, _currentAttackType == CombatInput.Heavy);
 
                 if (_currentAttackType == CombatInput.Heavy)
                 {
@@ -150,7 +150,7 @@ public class HitboxController : MonoBehaviour
     private System.Collections.IEnumerator HitstopRoutine(float duration)
     {
         FreezeForHitstop();
-        yield return new WaitForSeconds(duration);
+        yield return new WaitForSecondsRealtime(duration); // real time, or the slow world after a parry stretches it
         UnfreezeFromHitstop();
     }
 

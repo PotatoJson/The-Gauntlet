@@ -12,10 +12,10 @@ public class MainMenuManager : MonoBehaviour
     public GameObject settingsPanel;
 
     [Header("Checkpoint Resuming")]
-    [Tooltip("New Game: hook its OnClick to OnNewRunClicked. Always shown; it plays the prologue.")]
+    [Tooltip("New Game: hook its OnClick to OnNewRunClicked. Always shown; it erases the old game (after asking) and plays the prologue.")]
     public Button newRunButton;
 
-    [Tooltip("Continue: hook its OnClick to OnPlayClicked. Greyed out when there is no checkpoint to resume.")]
+    [Tooltip("Continue: hook its OnClick to OnPlayClicked. Greyed out when no game has been started.")]
     public Button continueButton;
 
     [Tooltip("Optional label showing which level the saved run is in.")]
@@ -27,6 +27,13 @@ public class MainMenuManager : MonoBehaviour
     [Header("Focus Management")]
     [Tooltip("Drag your Main Menu 'Play' Button here so the controller knows where to return!")]
     public GameObject firstMainMenuButton;
+
+    [Header("Hell Menu")]
+    [Tooltip("The title screen in the pause menu's style. Clear it to go back to the old menu below.")]
+    public MainMenuStyle hellMenu;
+
+    [Tooltip("The old menu's background and logo, off while the hell menu is used.")]
+    public GameObject[] oldLook;
 
     [Header("Transition")]
     [Tooltip("Full-screen black overlay (CanvasGroup) that fades in when Play / New Run is pressed.")]
@@ -44,6 +51,16 @@ public class MainMenuManager : MonoBehaviour
         Time.timeScale = 1f;
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
+
+        if (hellMenu != null)
+        {
+            mainMenuPanel.SetActive(false);
+            foreach (GameObject old in oldLook) if (old != null) old.SetActive(false);
+            settingsPanel.SetActive(false);
+            mainMenuPanel = hellMenu.Column;
+            StartCoroutine(OpenHellMenu());
+            return;
+        }
 
         // Ensure the correct panels are active on startup
         mainMenuPanel.SetActive(true);
@@ -66,8 +83,17 @@ public class MainMenuManager : MonoBehaviour
         }
     }
 
+    private System.Collections.IEnumerator OpenHellMenu()
+    {
+        yield return UnityEngine.Localization.Settings.LocalizationSettings.InitializationOperation; // its lines are written on opening
+        for (float waited = 0f; hellMenu.Font != MetaUi.Font && waited < 1f; waited += Time.unscaledDeltaTime) yield return null; // in the language's font
+        hellMenu.Open(CanContinue);
+    }
+
     private void Update()
     {
+        if (hellMenu != null) return; // it keeps its own line selected
+
         // 1. Switch TO Gamepad
         if (Gamepad.current != null && Gamepad.current.wasUpdatedThisFrame)
         {
@@ -101,38 +127,48 @@ public class MainMenuManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Picks up the last checkpoint if there is one, otherwise starts a fresh run.
-    /// The player never has to choose: quitting and pressing Play just puts them back.
+    /// Continue: back to wherever the player left off. A run's checkpoint if there is one; otherwise the Library, once
+    /// it has been reached; otherwise the tutorial they walked out of. Never the prologue.
     /// </summary>
     public void OnPlayClicked()
     {
         Time.timeScale = 1f;
-        FadeThen(PlayOrContinue);
+        FadeThen(Continue);
     }
 
-    private void PlayOrContinue()
+    private void Continue()
     {
-        if (SaveManager.Instance != null && SaveManager.Instance.HasSave)
+        if (HasCheckpoint)
         {
             // ResumeFromCheckpoint loads the saved scene itself and re-adopts the run ID,
             // so the telemetry run is continued rather than restarted.
             if (SaveManager.Instance.ResumeFromCheckpoint()) return;
 
-            // The save turned out to be unreadable, so fall through to a fresh run.
-            Debug.LogWarning("[MainMenu] The checkpoint could not be resumed. Starting a fresh run.");
+            // The save turned out to be unreadable, so fall through to the Library.
+            Debug.LogWarning("[MainMenu] The checkpoint could not be resumed. Going to the Library instead.");
         }
 
-        StartFreshRun(false); // only New Game tells the prologue
+        if (MetaProgress.LibraryReached) { MetaFlow.GoToHub(); return; }
+        LoadTutorial();
     }
 
     /// <summary>
-    /// Throws away the checkpoint and starts over from the beginning.
-    /// Hook this to the New Run button's OnClick.
+    /// New Game: a true one. If there is a game already it asks first, then erases all of it (keeping a backup) and
+    /// tells the story from the prologue. Hook this to the New Game button's OnClick.
     /// </summary>
     public void OnNewRunClicked()
     {
-        FadeThen(() => StartFreshRun(true));
+        if (_isLeaving) return;
+        if (!MetaProgress.HasGame && !HasCheckpoint) { FadeThen(BeginNewGame); return; }
+
+        ConfirmDialog.Ask(MetaUi.L("Meta_NewGame_Title"), MetaUi.L("Meta_NewGame_Body"),
+            MetaUi.L("Meta_NewGame_Yes"), MetaUi.L("Meta_NewGame_No"), () => FadeThen(BeginNewGame));
     }
+
+    private static bool HasCheckpoint => SaveManager.Instance != null && SaveManager.Instance.HasSave;
+
+    /// <summary>There is something for Continue to go back to.</summary>
+    public static bool CanContinue => HasCheckpoint || MetaProgress.HasGame;
 
     // Fades the screen to black, then runs the action that loads the next scene.
     private void FadeThen(System.Action load)
@@ -146,50 +182,31 @@ public class MainMenuManager : MonoBehaviour
 
         fadeOverlay.transform.SetAsLastSibling();
         fadeOverlay.blocksRaycasts = true; // no more clicks while leaving
+        if (hellMenu != null)
+        {
+            hellMenu.PlayOut(() => { fadeOverlay.alpha = 1f; load(); });
+            return;
+        }
         fadeOverlay.DOFade(1f, fadeDuration).SetEase(Ease.InOutSine).SetUpdate(true).OnComplete(() => load());
     }
 
-    private void StartFreshRun(bool withPrologue)
+    private void BeginNewGame()
     {
-        if (MetricsTracker.Instance != null)
+        if (!MetaProgress.NewGame()) // couldn't back the old game up, so it was left alone
         {
-            MetricsTracker.Instance.StartNewRun();
-        }
-
-        // A fresh run replaces any old one, so wipe the previous checkpoint. The run it held still counts: it ends as a
-        // loss, so its rooms rank the worn accessory and the Library shows how it went.
-        if (SaveManager.Instance != null)
-        {
-            RunTracker run = RunTracker.Ensure();
-            GameSaveData abandoned = SaveManager.Instance.PeekSave();
-            if (!run.Active && abandoned != null) run.Restore(abandoned.run);
-            run.End(false);
-            SaveManager.Instance.StartNewRun();
-        }
-
-        // The Backpack outlives the trip to the menu: without this, the last session's gauntlets and gems
-        // (or whatever the tutorial left behind) would come along into the new run.
-        if (PersistentEquipment.Instance != null)
-        {
-            PersistentEquipment.Instance.ResetForNewRun();
-        }
-
-        Time.timeScale = 1f;
-        StoryDialogue.NewRun();
-
-        // A first-timer lands in the tutorial (the bottom of the pit); after that, in the Library, where runs start.
-        ArrivalTutorial.ReplayFromMenu = false;
-        string firstScene = ArrivalTutorial.Done ? LobbyDirector.SceneName : ArrivalTutorial.SceneName;
-
-        if (!withPrologue)
-        {
-            SceneManager.LoadScene(firstScene);
+            _isLeaving = false;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
             return;
         }
+        if (RunTracker.Instance != null) RunTracker.Instance.Forget(); // a run walked out of belongs to the erased game
+        MetaFlow.WipeRun(); // and so does its checkpoint: quitting during the prologue must not bring it back
+        StoryDialogue.NewRun();
+        if (MetricsTracker.Instance != null) MetricsTracker.Instance.StartNewRun();
+        Time.timeScale = 1f;
 
         // The prologue, over the faded-out menu: the night Hell took the knight's family and his sword shattered.
-        // It ends by falling into the pit, and the next scene opens on him falling.
-        StoryDialogue.Tell(() => SceneManager.LoadScene(firstScene), "Story_Pro_03", new Vector2(0.5f, 0.33f),
+        // It ends by falling into the pit, and the tutorial opens on him falling.
+        StoryDialogue.Tell(LoadTutorial, "Story_Pro_03", new Vector2(0.5f, 0.33f),
             ("Story_Pro_01", Speaker.Narrator),
             ("Story_Pro_02", Speaker.Narrator),
             ("Story_Pro_03", Speaker.Narrator),
@@ -199,13 +216,24 @@ public class MainMenuManager : MonoBehaviour
             ("Story_Pro_07", Speaker.Narrator));
     }
 
+    private static void LoadTutorial()
+    {
+        // The Backpack outlives the trip to the menu: without this, the last session's gauntlets and gems
+        // would come along into the tutorial.
+        MetaFlow.WipeRun();
+        StoryDialogue.NewRun();
+        Time.timeScale = 1f;
+        ArrivalTutorial.ReplayFromMenu = false;
+        SceneManager.LoadScene(ArrivalTutorial.SceneName);
+    }
+
     /// <summary>
-    /// Greys out Continue when there is no checkpoint: there is nothing to continue, and New Game is the way in.
+    /// Greys out Continue when no game has been started: there is nothing to continue, and New Game is the way in.
     /// Greyed rather than hidden, so the buttons don't leave a gap. A gamepad skips it.
     /// </summary>
     public void RefreshCheckpointUI()
     {
-        bool hasSave = SaveManager.Instance != null && SaveManager.Instance.HasSave;
+        bool hasSave = CanContinue;
 
         if (continueButton != null)
         {
@@ -223,7 +251,7 @@ public class MainMenuManager : MonoBehaviour
 
         if (saveSummaryText != null)
         {
-            GameSaveData save = hasSave ? SaveManager.Instance.PeekSave() : null;
+            GameSaveData save = HasCheckpoint ? SaveManager.Instance.PeekSave() : null;
             saveSummaryText.gameObject.SetActive(save != null);
             if (save != null) saveSummaryText.text = save.GetSummary();
         }
@@ -253,6 +281,7 @@ public class MainMenuManager : MonoBehaviour
     {
         settingsPanel.SetActive(false);
         mainMenuPanel.SetActive(true);
+        if (hellMenu != null) { hellMenu.Return(); return; }
 
         // THE FIX: When returning to the Main Menu, ONLY grab focus back if they are using a controller!
         if (_isUsingGamepad && firstMainMenuButton != null && EventSystem.current != null)

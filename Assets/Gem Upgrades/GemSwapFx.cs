@@ -13,10 +13,18 @@ public static class GemSwapFx
     private const float FlightTime = 0.42f;
     private static AudioSource _audio;
 
-    /// <summary>True for an actual gauntlet socket, as opposed to the reward board or the grid.</summary>
+    /// <summary>True for a place that holds one gem (a gauntlet socket, the pouch), as opposed to the reward board or the grid.</summary>
     public static bool IsGauntletSlot(Transform t)
     {
-        return t != null && (t.GetComponent<GemDropSlot>() != null || t.GetComponent<SkillSlotManager>() != null);
+        return t != null && (t.GetComponent<GemDropSlot>() != null || t.GetComponent<SkillSlotManager>() != null || t.GetComponent<GemPouchSlot>() != null);
+    }
+
+    /// <summary>False where that place wouldn't take this gem: an infusion gem in a plain gauntlet, or a second in any.</summary>
+    public static bool Fits(DraggableGem gem, Transform slot)
+    {
+        if (slot == null || slot.GetComponent<GemDropSlot>() == null) return true;
+        GauntletManager gauntlet = slot.GetComponentInParent<GauntletManager>(true);
+        return gauntlet == null || gauntlet.Accepts(gem, slot);
     }
 
     /// <summary>

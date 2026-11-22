@@ -9,15 +9,13 @@ using UnityEngine.UI;
 /// whenever a checkpoint is written, so the player can tell their progress was banked.
 ///
 /// It builds its own canvas at runtime and bootstraps itself, so there is nothing to place in
-/// a scene and nothing to wire in the Inspector. It borrows the font from whatever TMP text is
-/// already on screen so it matches the rest of the UI.
+/// a scene and nothing to wire in the Inspector.
 /// </summary>
 public class AutoSaveIndicator : MonoBehaviour
 {
     public static AutoSaveIndicator Instance { get; private set; }
 
     // --- Look and feel ---
-    private const string Message = "Auto-saving";
 
     private const float FadeInDuration = 0.2f;
     private const float FadeOutDuration = 0.45f;
@@ -36,7 +34,6 @@ public class AutoSaveIndicator : MonoBehaviour
     private TextMeshProUGUI _label;
 
     private Coroutine _showRoutine;
-    private bool _fontResolved;
     private bool _isSpinning;
     private float _spinTimer;
     private int _spinStep;
@@ -85,7 +82,7 @@ public class AutoSaveIndicator : MonoBehaviour
         if (_group == null) return;
         FMODUnity.RuntimeManager.PlayOneShot("event:/UI/UI_Save");
 
-        ApplyGameFont();
+        WriteLabel();
 
         if (_showRoutine != null) StopCoroutine(_showRoutine);
         _showRoutine = StartCoroutine(ShowRoutine());
@@ -212,32 +209,18 @@ public class AutoSaveIndicator : MonoBehaviour
         labelRect.anchoredPosition = new Vector2(-34f, 0f);
 
         _label = labelObject.AddComponent<TextMeshProUGUI>();
-        _label.text = Message;
         _label.fontSize = FontSize;
         _label.alignment = TextAlignmentOptions.MidlineRight;
         _label.raycastTarget = false;
         _label.color = Color.white;
     }
 
-    /// <summary>
-    /// Adopts the font the rest of the UI is already using so the indicator doesn't stand out.
-    ///
-    /// This runs on the first Show rather than during construction: the indicator is built
-    /// before the first scene loads, when there is no UI on screen to copy from yet. If nothing
-    /// is found we keep the TMP default, which is only a cosmetic mismatch.
-    /// </summary>
-    private void ApplyGameFont()
+    // On showing, not on building: that happens before the first scene loads, with no language chosen yet.
+    private void WriteLabel()
     {
-        if (_fontResolved || _label == null) return;
-
-        foreach (TMP_Text text in FindObjectsByType<TMP_Text>(FindObjectsSortMode.None))
-        {
-            if (text == _label || text.font == null) continue;
-
-            _label.font = text.font;
-            _fontResolved = true;
-            return;
-        }
+        if (_label == null) return;
+        _label.font = MetaUi.Font;
+        _label.text = MetaUi.L("Meta_AutoSave");
     }
 
     /// <summary>Builds a filled circle sprite in code so no art asset has to be imported.</summary>

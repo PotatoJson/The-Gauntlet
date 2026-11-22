@@ -31,14 +31,19 @@ public class FrostStatus : BaseStatusEffect
     public int Stacks => _stacks;
     public bool IsFrozen => _phase == Phase.Frozen;
 
-    public void AddStacks(BaseEnemy target, int amount)
+    /// <summary>How much of it's left, 1 to 0: of the stacks before they drop off, or of the freeze.</summary>
+    public float Left => _phase == Phase.Frozen ? _phaseTimer / Mathf.Max(0.01f, _freezeSeconds) : timeRemaining / StackLifetime;
+
+    private float _freezeSeconds;
+
+    public void AddStacks(BaseEnemy target, int amount, int freezeAt = StacksToFreeze)
     {
         if (_phase != Phase.Stacking) return; // frozen already, or still immune
 
         _stacks += amount;
         timeRemaining = StackLifetime;
 
-        if (_stacks >= StacksToFreeze) Freeze(target);
+        if (_stacks >= freezeAt) Freeze(target);
         else target.SetSpeedMultiplier(1f - SlowPerStack * _stacks);
     }
 
@@ -48,8 +53,8 @@ public class FrostStatus : BaseStatusEffect
         _stacks = 0;
 
         float seconds = FreezeSeconds * _strength;
-        if (target is DemonBoss || target is HellLord) seconds *= BossFreezeScale;
-        _phaseTimer = seconds;
+        if (target is DemonBoss || target is HellLord || target is InkShadow) seconds *= BossFreezeScale;
+        _phaseTimer = _freezeSeconds = seconds;
         timeRemaining = float.MaxValue; // the phase timer ends this status now, not the stack lifetime
 
         target.ResetSpeedMultiplier();

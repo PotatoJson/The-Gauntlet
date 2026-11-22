@@ -26,7 +26,7 @@ public class AnimationBridge : MonoBehaviour
         // only covers its last Move, which on stairs is just the step down.
         Vector3 velocity = _controller.enabled && _movement.enabled ? _movement.Velocity : Vector3.zero;
 
-        if (_movement.isTargetLocked || _movement.Aiming) // strafing: facing one way, moving any way
+        if (_movement.isTargetLocked || _movement.Aiming || _movement.Guarding) // strafing: facing one way, moving any way
         {
             Vector3 localVelocity = transform.InverseTransformDirection(velocity);
             moveX = localVelocity.x / _movement.walkSpeed;
@@ -41,11 +41,11 @@ public class AnimationBridge : MonoBehaviour
             moveX = 0f; 
         }
 
-        _animator.SetFloat("MoveX", moveX, 0.1f, Time.deltaTime);
-        _animator.SetFloat("MoveZ", moveZ, 0.1f, Time.deltaTime);
+        _animator.SetFloat("MoveX", moveX, 0.1f, PlayerClock.deltaTime);
+        _animator.SetFloat("MoveZ", moveZ, 0.1f, PlayerClock.deltaTime);
         
         float currentSpeed = velocity.magnitude;
-        _animator.SetFloat("Speed", currentSpeed, 0.1f, Time.deltaTime);
+        _animator.SetFloat("Speed", currentSpeed, 0.1f, PlayerClock.deltaTime);
         _animator.SetBool("IsGrounded", _controller.isGrounded);
 
         bool isFalling = !_controller.isGrounded && velocity.y < -2f && !_movement.IsRolling;
@@ -61,6 +61,14 @@ public class AnimationBridge : MonoBehaviour
     /// <param name="backward">A roll with no direction held goes backward: the forward roll played in reverse.</param>
     public void PlayRoll(bool backward = false) {
         _animator.CrossFadeInFixedTime(backward ? "RollBackward" : "Roll", 0.1f);
+    }
+
+    /// <summary>A quick step, from the direction it goes in his own terms (z forward, x right).</summary>
+    public void PlayStep(Vector3 local)
+    {
+        string state = Mathf.Abs(local.x) > Mathf.Abs(local.z) ? (local.x > 0f ? "Step_Right" : "Step_Left")
+            : local.z < 0f ? "Step_Back" : "Step_Forward";
+        _animator.CrossFadeInFixedTime(state, 0.04f, 0, 0f);
     }
 
     public void PlayBlock(float animPoint){

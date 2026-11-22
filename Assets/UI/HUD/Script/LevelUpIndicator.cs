@@ -31,6 +31,10 @@ public class LevelUpIndicator : MonoBehaviour
 
     private void Awake()
     {
+        LocalizedFontAsset.Add(label);
+        label.fontSizeMax = label.fontSize; // longer in some languages than the badge
+        label.fontSizeMin = 14f;
+        label.enableAutoSizing = true;
         _badgeHome = badge.anchoredPosition;
         _chevronHome = chevron.anchoredPosition;
         HideInstant();
@@ -47,7 +51,8 @@ public class LevelUpIndicator : MonoBehaviour
     public void Show(int pending)
     {
         _pending = pending;
-        label.text = pending > 1 ? $"LEVEL UP! x{pending}" : "LEVEL UP!";
+        string words = MetaUi.L("Meta_LevelUp");
+        label.text = pending > 1 ? $"{words} x{pending}" : words;
 
         if (_active) return;
         _active = true;

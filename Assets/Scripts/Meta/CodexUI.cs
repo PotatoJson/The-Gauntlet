@@ -5,7 +5,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
-/// The Scribe's Codex: an open book. The left page lists the eight pages that can be inscribed (permanent upgrades),
+/// The Scribe's Codex: an open book. The left page lists the pages that can be inscribed (permanent upgrades),
 /// each with its rank; the right page shows the chosen one, what it does now and at the next rank, and its price in
 /// Soul Ink. Inscribing spends the ink, splashes, and fills the next rank.
 /// </summary>
@@ -52,7 +52,8 @@ public class CodexUI : MetaScreen
         {
             MetaCatalog.Page page = MetaCatalog.Pages[i];
             int col = i % 2, row = i / 2;
-            Vector2 pos = new Vector2(-490 + col * 260, 160 - row * 150);
+            int rows = (MetaCatalog.Pages.Length + 1) / 2;
+            Vector2 pos = new Vector2(-490 + col * 260, rows > 4 ? 190 - row * 122 : 160 - row * 150);
 
             var e = new Entry { Page = page };
             e.Frame = MetaUi.Image("Slot " + page.Id, Panel, MetaUi.Sprite("slot"), new Vector2(104, 104));

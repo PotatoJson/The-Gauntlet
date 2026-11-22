@@ -98,7 +98,8 @@ public partial class DemonBoss : BaseEnemy
     };
 
     private readonly List<TrailRenderer> _bladeTrails = new List<TrailRenderer>();
-    private ParticleSystem _fury;
+    private TrailRenderer[] _fistTrails; // phase 1
+    private BrutusFx.Fury _fury;
 
     // The hit frame of a blow: sparks where it lands in the air, or a shockwave and cracks where it hits the ground.
     protected override void OnMeleeHitFx(bool heavy)
@@ -154,8 +155,8 @@ public partial class DemonBoss : BaseEnemy
         Transform limb = ForemostLimb();
         if (limb == null) return;
 
-        if (HeightAboveFeet(limb) < FistGroundHeight) PlayGroundHitFx(limb.position, 2.6f, EnemyFx.Fire);
-        else EnemyFx.Strike(limb.position, 1.6f, EnemyFx.Fire);
+        if (HeightAboveFeet(limb) < FistGroundHeight) BrutusFx.Slam(limb.position, 2.6f, Hue.Fire);
+        else BrutusFx.Blow(limb.position, transform.forward, Hue.Fire);
     }
 
     // The blades are still dropping fast on the hit frame, so follow them for a moment to see if they reach the floor.
@@ -167,7 +168,7 @@ public partial class DemonBoss : BaseEnemy
             {
                 if (HeightAboveFeet(trail.transform) < BladeGroundHeight)
                 {
-                    PlayGroundHitFx(trail.transform.position, 3.2f, EnemyFx.Hell);
+                    BrutusFx.Cleave(trail.transform.position, transform.forward, 3.2f, Hue.Hell);
                     yield break;
                 }
             }
@@ -175,13 +176,7 @@ public partial class DemonBoss : BaseEnemy
         }
 
         Transform foremost = ForemostBladeTip();
-        if (foremost != null) EnemyFx.Strike(foremost.position, 1.6f, EnemyFx.Hell);
-    }
-
-    private static void PlayGroundHitFx(Vector3 point, float radius, Color tint)
-    {
-        EnemyFx.Impact(point, radius, tint);
-        EnemyFx.GroundCrack(point, radius);
+        if (foremost != null) BrutusFx.Blow(foremost.position, transform.forward, Hue.Hell);
     }
 
     private float Forwardness(Transform point) => Vector3.Dot(point.position - transform.position, transform.forward);
@@ -201,6 +196,12 @@ public partial class DemonBoss : BaseEnemy
         base.Update();
 
         foreach (TrailRenderer trail in _bladeTrails) trail.emitting = isAttacking;
+        if (_fistTrails == null && isAttacking && animator != null)
+        {
+            Transform left = animator.GetBoneTransform(HumanBodyBones.LeftHand), right = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            _fistTrails = new[] { HellFx.Trail(left, left.position, 0.85f, 0.2f, Hue.Fire), HellFx.Trail(right, right.position, 0.85f, 0.2f, Hue.Fire) };
+        }
+        if (_fistTrails != null) foreach (TrailRenderer trail in _fistTrails) trail.emitting = isAttacking && !isPhase2;
     }
 
     protected override void ContinueCombat()
@@ -324,7 +325,7 @@ public partial class DemonBoss : BaseEnemy
         _outOfReachSeconds = 0f;
         _chargeSeconds = 0f;
         PlayAttackSound();
-        EnemyFx.Impact(transform.position, 3f, isPhase2 ? EnemyFx.Hell : EnemyFx.Fire);
+        BrutusFx.Windup(transform, BrutusFx.HueOf(isPhase2), 0.6f);
     }
 
     protected override void UpdateChargeAttack()
@@ -395,7 +396,9 @@ public partial class DemonBoss : BaseEnemy
 
         foreach (TrailRenderer trail in _bladeTrails) trail.emitting = false;
         _bladeTrails.Clear();
-        if (_fury != null) _fury.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        if (_fistTrails != null) foreach (TrailRenderer trail in _fistTrails) trail.emitting = false;
+        _fury?.End();
+        _fury = null;
         StopRush();
 
         base.Die();
@@ -424,13 +427,12 @@ public partial class DemonBoss : BaseEnemy
         StoryDialogue.Say("Story_A1_P2_01", Speaker.Brutus, 1.2f);
 
         // Phase 2 begins: a blast, then he burns with fury and his blades leave trails for the rest of the fight.
-        EnemyFx.Impact(transform.position, 7f, EnemyFx.Rage);
-        _fury = EnemyFx.Fury(transform);
+        BrutusFx.Eruption(transform.position, 7f);
+        _fury = new BrutusFx.Fury(transform, animator);
 
         foreach (GameObject sword in new[] { leftSword, rightSword })
         {
-            TrailRenderer trail = EnemyFx.BladeTrail(sword);
-            if (trail != null) _bladeTrails.Add(trail);
+            if (EnemyFx.BladeTip(sword, out Transform blade, out Vector3 tip)) _bladeTrails.Add(HellFx.Trail(blade, tip, 1.1f, 0.26f, Hue.Hell));
         }
 
         StartCoroutine(IntermissionTimer());

@@ -82,6 +82,8 @@ public class PauseMenuStyle : MonoBehaviour
         _shown.Clear();
         foreach (Item it in items)
         {
+            var sounds = it.button.GetComponent<UiSfxListener>();
+            if (sounds != null) Destroy(sounds); // it has its own
             bool show = !(it.giveUp && lobby);
             it.rect.gameObject.SetActive(show);
             if (!show) continue;
@@ -202,16 +204,17 @@ public class PauseMenuStyle : MonoBehaviour
     private static readonly int[] Sizes = { 118, 96, 128, 104, 92, 122, 100, 114 };
     private static readonly float[] Lifts = { 0.06f, -0.04f, 0.1f, -0.02f, 0.04f, -0.06f, 0.08f, 0f };
 
-    private static string Jitter(string word)
+    /// <param name="shuffle">Which letter gets which size; another number, another arrangement.</param>
+    public static string Jitter(string word, int shuffle = 0)
     {
         var sb = new System.Text.StringBuilder();
-        int n = 0;
+        int n = shuffle, black = shuffle + 1 + shuffle % Mathf.Max(1, word.Length - 1);
         for (int i = 0; i < word.Length; i++)
         {
             char c = word[i];
             if (char.IsWhiteSpace(c)) { sb.Append(c); continue; }
             string ch = c.ToString();
-            if (n == 1) ch = "<color=#0c0710>" + ch + "</color>"; // one letter struck black against the slash
+            if (n == black) ch = "<color=#0c0710>" + ch + "</color>"; // one letter struck black against the slash
             sb.Append($"<size={Sizes[n % Sizes.Length]}%><voffset={Lifts[n % Lifts.Length]}em>{ch}</voffset></size>");
             n++;
         }

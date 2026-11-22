@@ -21,7 +21,7 @@ public class WindProjectile : BaseSkillProjectile
 
         transform.position -= new Vector3(0, groundSpawnOffset, 0);
         Vector3 flatForward = transform.forward;
-        flatForward.y = 0; 
+        flatForward.y = 0;
 
         if (_rb != null)
         {
@@ -43,31 +43,29 @@ public class WindProjectile : BaseSkillProjectile
         bool shouldTickDamage = _tickTimer >= DamageTickRate;
         Collider[] hitColliders = Physics.OverlapSphere(transform.position, PullRadius);
 
-        HashSet<GameObject> hitThisTick = new HashSet<GameObject>();
+        HashSet<BaseEnemy> hitThisTick = new HashSet<BaseEnemy>();
 
         foreach (Collider hit in hitColliders)
         {
             if (hit.CompareTag("Player")) continue;
-            if (hit.TryGetComponent<BaseEnemy>(out BaseEnemy enemy))
+            if (hit.TryGetComponent<BaseEnemy>(out BaseEnemy enemy) && !enemy.IsDead())
             {
                 Vector3 directionToCenter = (transform.position - enemy.transform.position).normalized;
-                directionToCenter.y = 0; 
+                directionToCenter.y = 0;
 
                 float actualPullSpeed = PullSpeed / Mathf.Max(0.1f, enemy.weight);
                 enemy.transform.position += directionToCenter * actualPullSpeed * Time.deltaTime;
 
                 if (shouldTickDamage)
                 {
-                    GameObject enemyRoot = enemy.transform.root.gameObject;
-                    
                     // Only apply damage if haven't already hit this enemy during this specific tick
-                    if (hitThisTick.Add(enemyRoot)) 
+                    if (hitThisTick.Add(enemy))
                     {
                         float tickDamage = _calculatedDamage * DamagePerTickMultiplier;
-                        enemy.TakeDamage(tickDamage);
+                        Hit(enemy, tickDamage, ElementReactions.SkillSplashHits);
                         if (HitVfx != null) Instantiate(HitVfx, enemy.transform.position, Quaternion.identity);
                     }
-                    
+
                 }
             }
         }

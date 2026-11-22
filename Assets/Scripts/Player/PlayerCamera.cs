@@ -191,7 +191,7 @@ public class PlayerCamera : MonoBehaviour
         
         if (_switchTimer > 0)
         {
-            _switchTimer -= Time.deltaTime;
+            _switchTimer -= PlayerClock.deltaTime;
         }
     }
 
@@ -266,7 +266,7 @@ public class PlayerCamera : MonoBehaviour
     #region Main Update Loop
     public void HandleAllCameraActions(Vector2 input, bool isMouseInput = false)
     {
-        if (Time.deltaTime == 0f) return;
+        if (PlayerClock.deltaTime == 0f) return;
 
         Initialise();
         _cameraInput = input;
@@ -274,7 +274,7 @@ public class PlayerCamera : MonoBehaviour
         // Tick down the target switch cooldown every frame
         if (_switchTimer > 0)
         {
-            _switchTimer -= Time.deltaTime;
+            _switchTimer -= PlayerClock.deltaTime;
         }
 
         if (playerTarget != null)
@@ -295,7 +295,7 @@ public class PlayerCamera : MonoBehaviour
     private void HandleFollowTarget()
     {
         Vector3 targetMovementDelta = playerTarget.position - _previousTargetPosition;
-        float currentTargetSpeed = targetMovementDelta.magnitude / Time.deltaTime;
+        float currentTargetSpeed = targetMovementDelta.magnitude / PlayerClock.deltaTime;
         float speedPercent = Mathf.Clamp01(currentTargetSpeed / 9f); 
 
         Vector3 moveDirection = targetMovementDelta.normalized;
@@ -304,8 +304,8 @@ public class PlayerCamera : MonoBehaviour
         float dynamicMaxSmoothTime = Mathf.Lerp(maxSmoothTimeSideways, maxSmoothTimeForward, forwardAlignment);
         float desiredSmoothTime = Mathf.Lerp(baseSmoothTime, dynamicMaxSmoothTime, speedPercent);
 
-        _currentSmoothTime = Mathf.Lerp(_currentSmoothTime, desiredSmoothTime, lagTransitionSpeed * Time.deltaTime);
-        transform.position = Vector3.SmoothDamp(transform.position, playerTarget.position, ref _cameraVelocity, _currentSmoothTime);
+        _currentSmoothTime = Mathf.Lerp(_currentSmoothTime, desiredSmoothTime, lagTransitionSpeed * PlayerClock.deltaTime);
+        transform.position = Vector3.SmoothDamp(transform.position, playerTarget.position, ref _cameraVelocity, _currentSmoothTime, Mathf.Infinity, PlayerClock.deltaTime);
 
         _previousTargetPosition = playerTarget.position;
     }
@@ -384,7 +384,7 @@ public class PlayerCamera : MonoBehaviour
 
             // Adjust pivot height dynamically based on distance
             Vector3 lockOnPivotPos = cameraPivotTransform.localPosition;
-            lockOnPivotPos.y = Mathf.Lerp(lockOnPivotPos.y, dynamicPivotHeight, 5f * Time.deltaTime);
+            lockOnPivotPos.y = Mathf.Lerp(lockOnPivotPos.y, dynamicPivotHeight, 5f * PlayerClock.deltaTime);
             cameraPivotTransform.localPosition = lockOnPivotPos;
 
             Vector3 lookAtPoint = Vector3.Lerp(playerPosition, enemyPosition, 0.7f);
@@ -397,7 +397,7 @@ public class PlayerCamera : MonoBehaviour
             if (targetDirection != Vector3.zero)
             {
                 Quaternion targetRotation = Quaternion.LookRotation(targetDirection);
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, lockOnTrackingSpeed * Time.deltaTime);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, lockOnTrackingSpeed * PlayerClock.deltaTime);
             }
 
             Vector3 pivotDirection = lookAtPoint - cameraPivotTransform.position;
@@ -419,7 +419,7 @@ public class PlayerCamera : MonoBehaviour
                 eulerAngle.y = 0;
                 eulerAngle.z = 0;
 
-                cameraPivotTransform.localRotation = Quaternion.Slerp(cameraPivotTransform.localRotation, Quaternion.Euler(eulerAngle), lockOnTrackingSpeed * Time.deltaTime);
+                cameraPivotTransform.localRotation = Quaternion.Slerp(cameraPivotTransform.localRotation, Quaternion.Euler(eulerAngle), lockOnTrackingSpeed * PlayerClock.deltaTime);
             }
 
             _leftAndRightLookAngle = transform.eulerAngles.y;
@@ -436,7 +436,7 @@ public class PlayerCamera : MonoBehaviour
         Vector3 normalPivotPos = cameraPivotTransform.localPosition;
         if (Mathf.Abs(normalPivotPos.y - _originalPivotHeight) > 0.001f)
         {
-            normalPivotPos.y = Mathf.Lerp(normalPivotPos.y, _originalPivotHeight, 5f * Time.deltaTime);
+            normalPivotPos.y = Mathf.Lerp(normalPivotPos.y, _originalPivotHeight, 5f * PlayerClock.deltaTime);
             cameraPivotTransform.localPosition = normalPivotPos;
         }
 
@@ -451,8 +451,8 @@ public class PlayerCamera : MonoBehaviour
         }
         else
         {
-            leftRightRotationAmount = _cameraInput.x * leftAndRightRotationSpeed * controllerSensitivityMultiplier * Time.deltaTime;
-            upDownRotationAmount = _cameraInput.y * upAndDownRotationSpeed * controllerSensitivityMultiplier * Time.deltaTime;
+            leftRightRotationAmount = _cameraInput.x * leftAndRightRotationSpeed * controllerSensitivityMultiplier * PlayerClock.deltaTime;
+            upDownRotationAmount = _cameraInput.y * upAndDownRotationSpeed * controllerSensitivityMultiplier * PlayerClock.deltaTime;
         }
 
         _leftAndRightLookAngle += leftRightRotationAmount;
@@ -631,7 +631,7 @@ public class PlayerCamera : MonoBehaviour
 
         if (Physics.Raycast(origin, directionToTarget, out RaycastHit hit, directionToTarget.magnitude, environmentLayer))
         {
-            _lostSightTimer += Time.deltaTime;
+            _lostSightTimer += PlayerClock.deltaTime;
             if (_lostSightTimer >= timeBeforeLockOnBreaks)
             {
                 ClearLockOnTarget();

@@ -122,7 +122,7 @@ public class ShrineInteractable : MonoBehaviour
             }
         }
 
-        return key;
+        return InputHelper.KeyName(key);
     }
 
     /// <summary>Called by the upgrade screen once the player has used the shrine.</summary>

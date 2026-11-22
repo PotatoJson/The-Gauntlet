@@ -59,7 +59,7 @@ public class TrapEnemy : MonoBehaviour
         PlayerMovement playerMovement = other.GetComponentInParent<PlayerMovement>();
         if (playerMovement != null)
         {
-            if (playerMovement.IsInvincibleViaRoll) return; // rolled through it: no damage and no hold
+            if (playerMovement.Evades(gameObject)) return; // rolled through it, or parried: no damage and no hold
 
             if (damageAmount > 0f)
             {

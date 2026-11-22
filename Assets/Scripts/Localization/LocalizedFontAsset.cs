@@ -10,6 +10,13 @@ using UnityEngine.Localization.Components;
 [AddComponentMenu("Localization/Asset/Localized Font Asset")]
 public class LocalizedFontAsset : LocalizedAssetBehaviour<TMP_FontAsset, LocalizedTmpFont>
 {
+    /// <summary>The swap, for text made in code (or an unlinked one in a prefab): to whatever UIFonts says this language uses.</summary>
+    public static void Add(TMP_Text text)
+    {
+        if (!text.TryGetComponent(out LocalizedFontAsset _))
+            text.gameObject.AddComponent<LocalizedFontAsset>().AssetReference = new LocalizedTmpFont { TableReference = "UIFonts", TableEntryReference = "MainFont" };
+    }
+
     protected override void UpdateAsset(TMP_FontAsset font)
     {
         var tmp = GetComponent<TMP_Text>();

@@ -64,6 +64,10 @@ public class GameSaveData
     public string secondarySkillGemName;
     public int secondarySkillGemTier = 1;
 
+    // What's set aside in the gem pouch (older saves: nothing)
+    public List<string> pouchGemNames = new List<string>();
+    public List<int> pouchGemTiers = new List<int>();
+
     /// <summary>Shrines already used this run, so they stay spent after loading.</summary>
     public List<string> usedShrines = new List<string>();
 

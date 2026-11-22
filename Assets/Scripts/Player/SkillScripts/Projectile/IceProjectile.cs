@@ -4,37 +4,33 @@ using System.Collections.Generic;
 public class IceProjectile : BaseSkillProjectile
 {
     [Header("Ice Settings")]
-    [Tooltip("What percentage of their speed is left? (0.5 = 50% speed)")]
-    public float slowMultiplier = 0.5f;
-    public float slowDuration = 3f;
+    [Tooltip("Frost stacks it leaves: each slows a little, ten freeze (FrostStatus)")]
+    public int frostStacks = 4;
     public GameObject pierceVFX;
 
-    private HashSet<GameObject> _alreadyHit = new HashSet<GameObject>();
+    private HashSet<BaseEnemy> _alreadyHit = new HashSet<BaseEnemy>();
 
     protected override void OnTriggerEnter(Collider other)
     {
         if (other.CompareTag("Player")) return;
         if (other.TryGetComponent<BaseEnemy>(out BaseEnemy enemyScript))
         {
-            GameObject enemyRoot = other.transform.root.gameObject;
-            
-            if (_alreadyHit.Add(enemyRoot))
+            if (!enemyScript.IsDead() && _alreadyHit.Add(enemyScript))
             {
-                enemyScript.TakeDamage(_calculatedDamage);
-                if (enemyScript.TryGetComponent<StatusManager>(out StatusManager statusManager))
+                Hit(enemyScript, _calculatedDamage, ElementReactions.SkillHits);
+                if (!enemyScript.IsDead())
                 {
-                    statusManager.ApplyStatus(new ChilledStatus(slowMultiplier, slowDuration));
-                }
-                else
-                {
-                    Debug.LogWarning($"<color=yellow>[STATUS]</color> {enemyScript.name} is missing a StatusManager component!");
+                    StatusManager status = StatusManager.For(enemyScript);
+                    FrostStatus frost = status.Get<FrostStatus>();
+                    if (frost == null) { frost = new FrostStatus(TierStrength); status.ApplyStatus(frost); }
+                    frost.AddStacks(enemyScript, frostStacks, AttackPassiveEffects.FreezeAt(Gem));
                 }
 
                 if (pierceVFX != null)
                 {
                     Instantiate(pierceVFX, other.transform.position, Quaternion.identity);
                 }
-                
+
             }
         }
         else if (other.gameObject.layer == LayerMask.NameToLayer("Environment"))

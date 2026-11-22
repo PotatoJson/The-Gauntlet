@@ -35,6 +35,10 @@ public class PersistentEquipment : MonoBehaviour
     public GameObject secondarySkillGemPrefab;
     public int secondarySkillGemTier = 1;
 
+    [Header("Saved Pouch")]
+    public List<GameObject> pouchGems = new List<GameObject>();
+    public List<int> pouchGemTiers = new List<int>(); // parallel to pouchGems
+
     [Header("Saved Progression")]
     [Tooltip("The player's level and EXP, carried between levels alongside the gear. Filled in " +
              "automatically from the EXP bar - these values are a live readout, not settings.")]
@@ -69,6 +73,9 @@ public class PersistentEquipment : MonoBehaviour
         secondaryGemTiers.Clear();
         secondarySkillGemPrefab = null;
         secondarySkillGemTier = 1;
+
+        pouchGems.Clear();
+        pouchGemTiers.Clear();
 
         playerLevel = 1;
         playerExp = 0f;
@@ -143,6 +150,8 @@ public class PersistentEquipment : MonoBehaviour
         primarySkillGemPrefab = ExtractSkillGem(pManager, out primarySkillGemTier);
         secondarySkillGemPrefab = ExtractSkillGem(sManager, out secondarySkillGemTier);
 
+        inv.SavePouch(this);
+
         // 3. Level and EXP ride along with the gear, so they survive a level transition too.
         CaptureProgression();
 
@@ -203,7 +212,7 @@ public class PersistentEquipment : MonoBehaviour
     }
 
     /// <summary>Finds the project prefab whose DraggableGem points at the same GemData asset.</summary>
-    private GameObject FindPrefabForGemData(GemData gemData)
+    public GameObject FindPrefabForGemData(GemData gemData)
     {
         if (gemData == null) return null;
 
@@ -297,6 +306,9 @@ public class PersistentEquipment : MonoBehaviour
         data.secondarySkillGemName = PrefabName(secondarySkillGemPrefab);
         data.secondarySkillGemTier = secondarySkillGemTier;
 
+        data.pouchGemNames = ToNames(pouchGems);
+        data.pouchGemTiers = new List<int>(pouchGemTiers);
+
         // Read the bar one last time so a checkpoint always stores the level as it stands.
         CaptureProgression();
 
@@ -338,6 +350,9 @@ public class PersistentEquipment : MonoBehaviour
         secondaryGemTiers = data.secondaryGemTiers != null ? new List<int>(data.secondaryGemTiers) : new List<int>();
         secondarySkillGemPrefab = FindGemPrefab(data.secondarySkillGemName);
         secondarySkillGemTier = Mathf.Max(1, data.secondarySkillGemTier);
+
+        pouchGems = ToPrefabs(data.pouchGemNames);
+        pouchGemTiers = data.pouchGemTiers != null ? new List<int>(data.pouchGemTiers) : new List<int>();
 
         // The EXP bar reads these back out of here when it starts in the restored scene.
         playerLevel = Mathf.Max(1, data.playerLevel);

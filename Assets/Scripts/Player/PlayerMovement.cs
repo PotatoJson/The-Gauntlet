@@ -26,6 +26,7 @@ public class PlayerMovement : MonoBehaviour
     /// <summary>Bow out (PlayerBow): strafe facing where the camera looks, slower, no sprint.</summary>
     [System.NonSerialized] public bool Aiming;
     private const float AimSpeedScale = 0.7f;
+    private const float GuardSpeedScale = 0.5f;
     
     [Header("Roll Settings")]
     public AnimationCurve rollSpeedCurve = AnimationCurve.EaseInOut(0f, 1f, 1f, 0f);
@@ -76,6 +77,10 @@ public class PlayerMovement : MonoBehaviour
     private Vector3 _horizontalVelocity;
     private PlayerStamina _playerStamina;
     private PlayerMotionFx _motionFx;
+    private PlayerGuard _guard; // a Guard gauntlet's block and parry, in place of the roll
+
+    /// <summary>Arms up, blocking (PlayerGuard): strafes facing where the camera looks, slowly.</summary>
+    public bool Guarding => _guard != null && _guard.IsUp;
 
     // Roll Logic
     private bool _isRolling;
@@ -86,7 +91,42 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float _moveRollCancel;
     [SerializeField] private float _combatRollCancel;
  
-    public bool IsInvincibleViaRoll => _isRolling && _rollTimer >= iFrameStartTime && _rollTimer <= (iFrameStartTime + iFrameDuration);
+    // The Swift gauntlet's quick step: this in place of the roll
+    private const float StepSeconds = 0.28f;
+    private const float StepSpeed = 23f;
+    private const float StepIFrames = 0.22f;
+    private const float StepCooldown = 0.08f;
+    private const float StepStaminaCost = 9f;
+    private bool _stepping;   // the roll under way is a quick step
+    private PlayerStatsManager _stats;
+
+    /// <summary>When the last quick step began (PlayerClock); Attunement in a Swift gauntlet empowers the jab after one.</summary>
+    [System.NonSerialized] public float LastStep = -10f;
+
+    private float RollSeconds => _stepping ? StepSeconds : rollDuration;
+
+    /// <summary>Where he last stood a moment ago, for a fall out of the map. Null until he's stood somewhere.</summary>
+    public Vector3? SafeGround { get; private set; }
+    private Vector3? _safeNext;
+    private float _safeTimer;
+
+    private void NoteSafeGround()
+    {
+        _safeTimer += Time.deltaTime;
+        if (_safeTimer < 0.5f) return;
+        _safeTimer = 0f;
+        PlayerState state = _stateManager.GetCurrentState();
+        bool standing = _controller.isGrounded && (state == PlayerState.Idle || state == PlayerState.Walking || state == PlayerState.Running);
+        if (!standing) { _safeNext = null; return; }
+        if (_safeNext.HasValue) SafeGround = _safeNext; // half a second old, and still on his feet: not the edge he's about to step off
+        _safeNext = transform.position;
+    }
+
+    /// <summary>A grab about to land: rolled through, or parried. Ask only once it would otherwise catch him.</summary>
+    public bool Evades(GameObject attacker) => IsInvincibleViaRoll || (_guard != null && _guard.TryParry(attacker));
+
+    public bool IsInvincibleViaRoll => _isRolling && (_stepping ? _rollTimer <= StepIFrames
+        : _rollTimer >= iFrameStartTime && _rollTimer <= (iFrameStartTime + iFrameDuration));
 
     //Player Manager
     private PlayerManager _stateManager;
@@ -103,6 +143,9 @@ public class PlayerMovement : MonoBehaviour
         _controller = GetComponent<CharacterController>();
         _playerStamina = GetComponent<PlayerStamina>();
         _motionFx = gameObject.AddComponent<PlayerMotionFx>();
+        _guard = gameObject.AddComponent<PlayerGuard>();
+        _stats = GetComponent<PlayerStatsManager>();
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += ForgetSafeGround; // the last level's is nowhere in this one
 
         if (Camera.main != null) _cameraTransform = Camera.main.transform;
 
@@ -126,6 +169,9 @@ public class PlayerMovement : MonoBehaviour
         jumpAction.started += ctx => OnJumpInput();*/
 
     }
+
+    private void OnDestroy() => UnityEngine.SceneManagement.SceneManager.sceneLoaded -= ForgetSafeGround;
+    private void ForgetSafeGround(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode) => SafeGround = _safeNext = null;
 
     private void OnMovePerformed(InputAction.CallbackContext ctx) => _moveInput = ctx.ReadValue<Vector2>();
     private void OnMoveCanceled(InputAction.CallbackContext ctx) => _moveInput = Vector2.zero;
@@ -172,13 +218,18 @@ public class PlayerMovement : MonoBehaviour
     {
         _isRollButtonHeld = true;
         _rollButtonHoldTimer = 0f;
+        if (_guard.Worn) _guard.Press(_moveInput.magnitude > 0.1f);
     }
 
     private void OnRollButtonUp(InputAction.CallbackContext ctx)
     {
         _isRollButtonHeld = false;
 
-        if (!_isSprinting)
+        if (_guard.Worn)
+        {
+            _guard.Release(_isSprinting);
+        }
+        else if (!_isSprinting)
         {
             OnRollInput(); 
         }
@@ -215,13 +266,14 @@ public class PlayerMovement : MonoBehaviour
         }
 
         if (!_controller.enabled) return;
+        NoteSafeGround();
 
         _stateManager.IsLockedOn = isTargetLocked;
         _stateManager.MoveDirectionIntent = GetWorldSpaceMovementDirection();
 
-        if (_isRollButtonHeld && !_isSprinting)
+        if (_isRollButtonHeld && !_isSprinting && !_guard.Held)
         {
-            _rollButtonHoldTimer += Time.deltaTime;
+            _rollButtonHoldTimer += PlayerClock.deltaTime;
             if (_rollButtonHoldTimer >= holdToSprintTime)
             {
                 _isSprinting = true;
@@ -234,15 +286,15 @@ public class PlayerMovement : MonoBehaviour
             if (_stateManager.CarryMomentum)
             {
                 //Running and jumping attacks carry momentum
-                _smoothSpeed = Mathf.Lerp(_smoothSpeed, 0f, 1f * Time.deltaTime);
-                _stateManager.CurrentLungeSpeed = Mathf.Lerp(_stateManager.CurrentLungeSpeed, 0f, 15f * Time.deltaTime);
+                _smoothSpeed = Mathf.Lerp(_smoothSpeed, 0f, 1f * PlayerClock.deltaTime);
+                _stateManager.CurrentLungeSpeed = Mathf.Lerp(_stateManager.CurrentLungeSpeed, 0f, 15f * PlayerClock.deltaTime);
             }
             else
             {
                 
                 _smoothSpeed = 0f; 
                 //quick lerp for normal attacks so they look like they are lunging into the attacks
-                _stateManager.CurrentLungeSpeed = Mathf.Lerp(_stateManager.CurrentLungeSpeed, 0f, 15f * Time.deltaTime);
+                _stateManager.CurrentLungeSpeed = Mathf.Lerp(_stateManager.CurrentLungeSpeed, 0f, 15f * PlayerClock.deltaTime);
             }
 
             // Combine whatever is left of our momentum with the active lunge
@@ -254,11 +306,11 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
-        if (_rollCooldownTimer > 0) _rollCooldownTimer -= Time.deltaTime;
+        if (_rollCooldownTimer > 0) _rollCooldownTimer -= PlayerClock.deltaTime;
 
         if (_hasBufferedRoll)
         {
-            _rollBufferTimer -= Time.deltaTime;
+            _rollBufferTimer -= PlayerClock.deltaTime;
             if (_rollBufferTimer <= 0) _hasBufferedRoll = false;
             else if (!_isRolling && _rollCooldownTimer <= 0)
             {
@@ -272,7 +324,7 @@ public class PlayerMovement : MonoBehaviour
         if(_stateManager.GetCurrentState() == PlayerState.Staggered)
         {
             _isRolling = false; // a hit ends the roll, otherwise the rest of it plays after the get up
-            _stateManager.CurrentLungeSpeed = Mathf.Lerp(_stateManager.CurrentLungeSpeed, 0f , 2f * Time.deltaTime);
+            _stateManager.CurrentLungeSpeed = Mathf.Lerp(_stateManager.CurrentLungeSpeed, 0f , 2f * PlayerClock.deltaTime);
             _horizontalVelocity = transform.forward * _stateManager.CurrentLungeSpeed;
             Vector3 lastVelocity = _horizontalVelocity + new Vector3(0, _velocity.y, 0);
             MoveAndSnap(lastVelocity);
@@ -299,7 +351,7 @@ public class PlayerMovement : MonoBehaviour
     {
         Vector3 start = transform.position;
         bool wasGrounded = _controller.isGrounded;
-        _controller.Move(velocity * Time.deltaTime);
+        _controller.Move(velocity * PlayerClock.deltaTime);
 
         if (wasGrounded && !_controller.isGrounded && _velocity.y <= 0f)
         {
@@ -315,7 +367,7 @@ public class PlayerMovement : MonoBehaviour
 
         // The controller's own velocity only covers its last Move, which after a snap is just the step down, so the
         // walk animation stopped on stairs. This is the whole frame's movement.
-        Velocity = (transform.position - start) / Mathf.Max(Time.deltaTime, 0.0001f);
+        Velocity = (transform.position - start) / Mathf.Max(PlayerClock.deltaTime, 0.0001f);
     }
 
     /// <summary>How fast the player actually moved this frame, stair snapping included. Read by AnimationBridge.</summary>
@@ -353,7 +405,7 @@ public class PlayerMovement : MonoBehaviour
 
     private void HandleTrappedState()
     {
-        _currentTrapTimer -= Time.deltaTime;
+        _currentTrapTimer -= PlayerClock.deltaTime;
         Vector2 currentInput = _moveAction.ReadValue<Vector2>();
         
         if (Vector2.Distance(currentInput, _lastMashInput) > 0.8f)
@@ -393,6 +445,7 @@ public class PlayerMovement : MonoBehaviour
     {
         PlayerState currentState = _stateManager.GetCurrentState();
         bool isHealing = (currentState == PlayerState.Healing);
+        bool isGuarding = Guarding;
 
         if(!_controller.isGrounded && !isHealing) _stateManager.SetPlayerState(PlayerState.Airborne);
 
@@ -410,7 +463,7 @@ public class PlayerMovement : MonoBehaviour
 
                 // Add a small amount of velocity in the air
                 float airAcceleration = 12f; 
-                _horizontalVelocity += airMoveDir * (airAcceleration * Time.deltaTime);
+                _horizontalVelocity += airMoveDir * (airAcceleration * PlayerClock.deltaTime);
 
                 // Cap speed so they can't infinitely accelerate
                 float currentMaxSpeed = Mathf.Max(_smoothSpeed, walkSpeed); 
@@ -425,7 +478,7 @@ public class PlayerMovement : MonoBehaviour
                 // Allow the character model to face the new direction
                 if (!isTargetLocked)
                 {
-                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(airMoveDir), rotationSpeed * Time.deltaTime);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(airMoveDir), rotationSpeed * PlayerClock.deltaTime);
                 }
             }
             return; // Skip grounded logic
@@ -433,19 +486,19 @@ public class PlayerMovement : MonoBehaviour
 
         if (_moveInput.magnitude < 0.1f) 
         {
-            _smoothSpeed = Mathf.Lerp(_smoothSpeed, 0f, 10f * Time.deltaTime);
+            _smoothSpeed = Mathf.Lerp(_smoothSpeed, 0f, 10f * PlayerClock.deltaTime);
             _horizontalVelocity = Vector3.zero; // Stop horizontal movement
-            if(_controller.isGrounded && !isHealing) _stateManager.SetPlayerState(PlayerState.Idle);
+            if(_controller.isGrounded && !isHealing && !isGuarding) _stateManager.SetPlayerState(PlayerState.Idle);
             return;
         }
 
-        bool actualSprint = _isSprinting && _moveInput.magnitude > 0.1f && !isHealing && !Aiming;
+        bool actualSprint = _isSprinting && _moveInput.magnitude > 0.1f && !isHealing && !Aiming && !isGuarding;
 
         if (actualSprint && _stateManager.IsInCombat)
         {
-            if (_playerStamina.HasEnoughStamina(sprintStaminaDrainRate * Time.deltaTime))
+            if (_playerStamina.HasEnoughStamina(sprintStaminaDrainRate * PlayerClock.deltaTime))
             {
-                _playerStamina.ConsumeStamina(sprintStaminaDrainRate * Time.deltaTime);
+                _playerStamina.ConsumeStamina(sprintStaminaDrainRate * PlayerClock.deltaTime);
             }
             else
             {
@@ -455,7 +508,7 @@ public class PlayerMovement : MonoBehaviour
             }
         }
 
-        if (_controller.isGrounded && !isHealing)
+        if (_controller.isGrounded && !isHealing && !isGuarding)
         {
             _stateManager.SetPlayerState(actualSprint ? PlayerState.Running : PlayerState.Walking);
         }
@@ -470,12 +523,12 @@ public class PlayerMovement : MonoBehaviour
 
         Vector3 moveDir = (camForward * _moveInput.y + camRight * _moveInput.x).normalized;
 
-        if ((isTargetLocked || Aiming) && !actualSprint)
+        if ((isTargetLocked || Aiming || isGuarding) && !actualSprint)
         {
             if (camForward != Vector3.zero)
             {
                 Quaternion strafeRotation = Quaternion.LookRotation(camForward);
-                transform.rotation = Quaternion.Slerp(transform.rotation, strafeRotation, strafeTurnSpeed * Time.deltaTime);
+                transform.rotation = Quaternion.Slerp(transform.rotation, strafeRotation, strafeTurnSpeed * PlayerClock.deltaTime);
             }
         }
         else 
@@ -483,7 +536,7 @@ public class PlayerMovement : MonoBehaviour
             if (moveDir != Vector3.zero) 
             {
                 Quaternion targetRotation = Quaternion.LookRotation(moveDir);
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotationSpeed * Time.deltaTime);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotationSpeed * PlayerClock.deltaTime);
             }
         }
 
@@ -491,7 +544,8 @@ public class PlayerMovement : MonoBehaviour
 
         if(isHealing) _targetSpeed = walkSpeed * 0.65f;
         if (Aiming) _targetSpeed = walkSpeed * AimSpeedScale;
-        _smoothSpeed = Mathf.Lerp(_smoothSpeed, _targetSpeed, 10f * Time.deltaTime);
+        if (isGuarding) _targetSpeed = walkSpeed * GuardSpeedScale;
+        _smoothSpeed = Mathf.Lerp(_smoothSpeed, _targetSpeed, 10f * PlayerClock.deltaTime);
         
         // Save the speed instead of moving directly
         _horizontalVelocity = moveDir * _smoothSpeed;
@@ -500,6 +554,8 @@ public class PlayerMovement : MonoBehaviour
 #region Rolling
     private void AttemptRoll()
     {
+        if (_guard.Worn) return; // a roll buffered just as the gauntlets were swapped
+
         PlayerState currentState = _stateManager.GetCurrentState();
         bool overrideRoll = _stateManager.CanRoll;
         bool isNormalRoll = (currentState == PlayerState.Idle || currentState == PlayerState.Walking || currentState == PlayerState.Running);
@@ -526,10 +582,12 @@ public class PlayerMovement : MonoBehaviour
           if(!_controller.isGrounded) return;
         }
 
+        _stepping = _stats.WornStyle(GauntletStyle.Swift) != null;
+        float cost = _stepping ? StepStaminaCost : rollStaminaCost;
         if (_stateManager.IsInCombat)
         {
-            if (!_playerStamina.HasEnoughStamina(rollStaminaCost)) return; // Fail roll
-            _playerStamina.ConsumeStamina(rollStaminaCost);
+            if (!_playerStamina.HasEnoughStamina(cost)) return; // Fail roll
+            _playerStamina.ConsumeStamina(cost);
         }
 
         _hasBufferedRoll = false;
@@ -537,7 +595,7 @@ public class PlayerMovement : MonoBehaviour
         _rollTimer = 0f; 
         
         _stateManager.SetPlayerState(PlayerState.Dodging);
-        _rollCooldownTimer = rollDuration + rollCooldown;
+        _rollCooldownTimer = _stepping ? StepSeconds + StepCooldown : rollDuration + rollCooldown;
 
         if(isCombatCancel) _stateManager.RequestBufferClear = true;
 
@@ -555,6 +613,12 @@ public class PlayerMovement : MonoBehaviour
             _rollDirection = -transform.forward;
         }
 
+        if (_stepping)
+        {
+            QuickStep(backward);
+            return;
+        }
+
         if (TryGetComponent<AnimationBridge>(out var animBridge))
         {
             animBridge.PlayRoll(backward);
@@ -563,19 +627,30 @@ public class PlayerMovement : MonoBehaviour
         _motionFx.PlayRoll(_rollDirection);
     }
 
+    // Facing the fight (locked on, aiming) he steps any way without turning; otherwise he turns into it, or hops back.
+    private void QuickStep(bool backward)
+    {
+        LastStep = PlayerClock.time;
+        if (!backward && !isTargetLocked && !Aiming) transform.rotation = Quaternion.LookRotation(_rollDirection);
+        Vector3 local = transform.InverseTransformDirection(_rollDirection);
+        if (TryGetComponent<AnimationBridge>(out var animBridge)) animBridge.PlayStep(local);
+        StepGhosts.Play(this, StepSeconds);
+        FMODUnity.RuntimeManager.PlayOneShot("event:/Player/Player_Roll", transform.position);
+    }
+
     private void HandleRoll()
     {
-        _rollTimer += Time.deltaTime;
+        _rollTimer += PlayerClock.deltaTime;
         _stateManager.CanRoll = false; //Set back to false cause should only be used for animation breaking
         
-        float normalizedTime = _rollTimer / rollDuration;
+        float normalizedTime = _rollTimer / RollSeconds;
         float currentCurveValue = rollSpeedCurve.Evaluate(normalizedTime);
-        float currentSpeed = currentCurveValue * rollDistanceMultiplier;
+        float currentSpeed = currentCurveValue * (_stepping ? StepSpeed : rollDistanceMultiplier);
 
         // Save the speed instead of moving directly
         _horizontalVelocity = _rollDirection * currentSpeed;
         
-        if (_rollDirection != -transform.forward && _rollDirection != Vector3.zero)
+        if (!_stepping && _rollDirection != -transform.forward && _rollDirection != Vector3.zero)
         {
             transform.rotation = Quaternion.LookRotation(_rollDirection);
         }
@@ -595,7 +670,7 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
-        if (_rollTimer >= rollDuration)
+        if (_rollTimer >= RollSeconds)
         {
             _isRolling = false;
             _stateManager.SetPlayerState(PlayerState.Idle);
@@ -646,10 +721,10 @@ public class PlayerMovement : MonoBehaviour
         }
         else
         {
-            _coyoteTimeCounter -= Time.deltaTime; // Tick down when in the air
+            _coyoteTimeCounter -= PlayerClock.deltaTime; // Tick down when in the air
         }
 
-        _velocity.y += gravity * gravityMultiplier * Time.deltaTime;
+        _velocity.y += gravity * gravityMultiplier * PlayerClock.deltaTime;
     }
     
     private void ToggleLockOn(InputAction.CallbackContext ctx)

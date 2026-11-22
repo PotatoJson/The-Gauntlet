@@ -11,7 +11,7 @@ using UnityEngine;
 public class WardRing : MonoBehaviour
 {
     public const int HitsToBreak = 2;
-    private const int Sides = 16;
+    private const int Sides = 8;
     private const float Inset = 0.9f;  // in from the edge of the floor
     private const float Height = 3.6f;
     private const float RiseSeconds = 1.2f;
@@ -29,20 +29,20 @@ public class WardRing : MonoBehaviour
     private readonly List<Pane> _panes = new List<Pane>();
     private readonly List<Transform> _posts = new List<Transform>();
     private Vector3 _centre;
-    private Material _shardMaterial;
+    /// <summary>The middle of the floor they ring.</summary>
+    public Vector3 Centre => _centre;
 
     /// <summary>Raises a ring of wards round the floor that <paramref name="centre"/> stands on.</summary>
-    public static WardRing Raise(Vector3 centre, GameObject postPrefab, Material postMaterial, Material glassMaterial, Material shardMaterial)
+    public static WardRing Raise(Vector3 centre, GameObject postPrefab, Material postMaterial)
     {
         WardRing ring = new GameObject("WardRing").AddComponent<WardRing>();
         ring._centre = EnemyFx.FloorUnder(centre + Vector3.up * 2f);
-        ring._shardMaterial = shardMaterial;
-        ring.Build(postPrefab, postMaterial, glassMaterial);
+        ring.Build(postPrefab, postMaterial);
         ring.StartCoroutine(ring.Rise());
         return ring;
     }
 
-    private void Build(GameObject postPrefab, Material postMaterial, Material glassMaterial)
+    private void Build(GameObject postPrefab, Material postMaterial)
     {
         var corners = new Vector3[Sides];
         for (int i = 0; i < Sides; i++)
@@ -58,11 +58,11 @@ public class WardRing : MonoBehaviour
             _posts.Add(post);
 
             Vector3 from = corners[i], to = corners[(i + 1) % Sides];
-            _panes.Add(BuildPane(from, to, glassMaterial));
+            _panes.Add(BuildPane(from, to));
         }
     }
 
-    private Pane BuildPane(Vector3 from, Vector3 to, Material glassMaterial)
+    private Pane BuildPane(Vector3 from, Vector3 to)
     {
         Vector3 across = to - from;
         across.y = 0f;
@@ -74,9 +74,7 @@ public class WardRing : MonoBehaviour
         glass.transform.SetParent(transform, false);
         glass.transform.SetPositionAndRotation((from + to) * 0.5f, Quaternion.LookRotation(inward));
         glass.GetComponent<MeshFilter>().sharedMesh = PaneMesh(width);
-        Material material = new Material(glassMaterial);
-        material.SetTexture("_CrackTex", GlassFx.DrawCracks(new Vector2(0.5f, 0.5f), 96, 64));
-        material.SetFloat("_Rise", 0f);
+        Material material = BrutusFx.Ward(width, Height);
         MeshRenderer view = glass.GetComponent<MeshRenderer>();
         view.sharedMaterial = material;
         view.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -104,7 +102,7 @@ public class WardRing : MonoBehaviour
     private IEnumerator Rise()
     {
         FMODUnity.RuntimeManager.PlayOneShot("event:/Environment/Gate_Open", _centre);
-        foreach (Transform post in _posts) EnemyFx.Impact(post.position, 1.4f, EnemyFx.Fire);
+        foreach (Transform post in _posts) BrutusFx.Step(post.position, 1.4f, Hue.Fire);
 
         for (float elapsed = 0f; elapsed < RiseSeconds; elapsed += Time.deltaTime)
         {
@@ -176,7 +174,7 @@ public class WardRing : MonoBehaviour
 
         pane.Material.SetFloat("_Crack", 0.55f);
         FMODUnity.RuntimeManager.PlayOneShot("event:/Boss/Ward_Crack", at);
-        EnemyFx.Strike(at, 1.8f, EnemyFx.Fire);
+        BrutusFx.WardStruck(at, pane.Glass.forward);
     }
 
     private IEnumerator Flash(Pane pane)
@@ -195,10 +193,9 @@ public class WardRing : MonoBehaviour
         pane.Body.enabled = false;
         pane.Glass.GetComponent<Renderer>().enabled = false;
         float width = Vector3.Distance(new Vector3(pane.From.x, 0f, pane.From.z), new Vector3(pane.To.x, 0f, pane.To.z));
-        GlassFx.Shatter(pane.Glass, 0f, Height, width, _shardMaterial, loud ? 30 : 16, 0.8f);
+        BrutusFx.WardBreak(pane.Glass, width, Height, loud);
         Vector3 middle = pane.Glass.position + Vector3.up * Height * 0.5f;
         if (loud) FMODUnity.RuntimeManager.PlayOneShot("event:/Boss/Glass_Shatter", middle);
-        EnemyFx.Impact(pane.Glass.position, 2f, EnemyFx.Fire);
     }
 
     /// <summary>Every pane left, breaking in a wave out from a point: his roar.</summary>

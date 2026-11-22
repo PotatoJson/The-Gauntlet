@@ -495,6 +495,7 @@ public abstract class BossIntroCutscene : MonoBehaviour
         TextMeshProUGUI label = new GameObject(name, typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
         label.transform.SetParent(parent, false);
         if (labelFont != null) label.font = labelFont;
+        LocalizedFontAsset.Add(label);
         label.text = text;
         label.fontSize = size;
         label.alignment = alignment;

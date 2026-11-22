@@ -108,8 +108,22 @@ public class PlayerSpawnTeleportEffect : MonoBehaviour
         // snap below repeats after the wait in case PlayerPersistence moves the player later.
         FocusCamera();
 
-        // Wait a frame to ensure all other systems (like PlayerPersistence) have moved the player
+        // Out of sight until the effect brings him in.
+        bool reveal = useRevealEffect && revealShader != null;
+        if (reveal)
+        {
+            PrepareReveal();
+            SetRevealHeight(100000f);
+        }
+        else
+        {
+            SetRenderersEnabled(false);
+        }
+
+        // Wait a frame to ensure all other systems (like PlayerPersistence) have moved the player, and, when a run is
+        // being continued, until he's been put back where it was saved: that's after the spawn point.
         yield return null;
+        while (SaveManager.Instance != null && SaveManager.Instance.IsRestoring) yield return null;
 
         // 2. Setup Reveal
         float playerHeight = 2.0f;
@@ -118,15 +132,7 @@ public class PlayerSpawnTeleportEffect : MonoBehaviour
         CharacterController cc = GetComponent<CharacterController>();
         if (cc != null) playerHeight = cc.height;
 
-        if (useRevealEffect && revealShader != null)
-        {
-            PrepareReveal();
-            SetRevealHeight(groundY + playerHeight + 1f); 
-        }
-        else
-        {
-            SetRenderersEnabled(false);
-        }
+        if (reveal) SetRevealHeight(groundY + playerHeight + 1f);
 
         // 3. Camera Initial Snap
         FocusCamera();
@@ -218,7 +224,7 @@ public class PlayerSpawnTeleportEffect : MonoBehaviour
 
     private void PrepareReveal()
     {
-        _rendererDataList.Clear();
+        RestoreOriginalMaterials(); // an effect this one is taking over from had swapped them already
         Renderer[] renderers = GetComponentsInChildren<Renderer>();
         foreach (var r in renderers)
         {

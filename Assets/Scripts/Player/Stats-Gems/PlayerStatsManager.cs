@@ -15,7 +15,7 @@ public class PlayerStatsManager : MonoBehaviour
     public float BaseMana = 100f;
     public float BaseManaRegen = 1.2f; // per second (one 20-mana cast every ~17s)
     [HideInInspector] public float berserkerDamageMultiplier = 1f;
-    
+
 
     [Header("Current Global Stats (Read Only)")]
     public float CurrentMaxHealth {get; private set;}
@@ -37,7 +37,7 @@ public class PlayerStatsManager : MonoBehaviour
 
     [Header("Dynamic Modifier Values")]
     // These store the SUM of all amounts found on equipped gems
-    [HideInInspector] public float retaliationTotal = 0f; 
+    [HideInInspector] public float retaliationTotal = 0f;
     [HideInInspector] public float executionerTotal = 0f;
     [HideInInspector] public float manaOnKillTotal = 0f;
 
@@ -48,11 +48,26 @@ public class PlayerStatsManager : MonoBehaviour
     // no need to link scripts becasue of events
     public event Action OnStatsCalculated;
 
+    /// <summary>The gauntlet of this style being worn, on either hand (the right first), or null.</summary>
+    public RunTimeGauntlet WornStyle(GauntletStyle style)
+    {
+        if (PrimaryGauntlet != null && PrimaryGauntlet.BaseGauntlet != null && PrimaryGauntlet.BaseGauntlet.Style == style) return PrimaryGauntlet;
+        if (SecondaryGauntlet != null && SecondaryGauntlet.BaseGauntlet != null && SecondaryGauntlet.BaseGauntlet.Style == style) return SecondaryGauntlet;
+        return null;
+    }
+
+    /// <summary>The element on the hand that isn't wearing this one: what Attunement in a Guard or Swift gauntlet draws on.</summary>
+    public ElementType OtherElement(RunTimeGauntlet gauntlet)
+    {
+        RunTimeGauntlet other = gauntlet == PrimaryGauntlet ? SecondaryGauntlet : PrimaryGauntlet;
+        return other != null ? other.Element : ElementType.Physical;
+    }
+
     private void Awake()
     {
 
     }
-    
+
     private void Start()
     {
         if(PrimaryGauntlet == null && DefaultPrimary != null)
@@ -76,7 +91,7 @@ public class PlayerStatsManager : MonoBehaviour
     private RunTimeGauntlet BuildGauntletFromUI(Transform uiParent, EquipSlot slotContext)
     {
         if (uiParent == null) return null;
-        
+
         // Use true to find the GauntletManager even if the UI is hidden!
         GauntletManager gManager = uiParent.GetComponentInChildren<GauntletManager>(true);
         if(gManager == null || gManager.LinkedGauntletData == null) return null;
@@ -110,7 +125,7 @@ public class PlayerStatsManager : MonoBehaviour
             Transform slot = gManager.fingerSlots[i].transform;
             // Again, use true to find gems in hidden UI
             DraggableGem gemUI = slot.GetComponentInChildren<DraggableGem>(true);
-            
+
             //check for valid gem
             if(gemUI != null && gemUI.LinkedGemData is StatGemData statGem)
             {
@@ -144,7 +159,7 @@ public class PlayerStatsManager : MonoBehaviour
     private void ExtractGemModifiers()
     {
         List<GemModifier> allMods = new List<GemModifier>();
-        
+
         if (PrimaryGauntlet != null) allMods.AddRange(PrimaryGauntlet.GetAllActiveModifiers());
         if (SecondaryGauntlet != null) allMods.AddRange(SecondaryGauntlet.GetAllActiveModifiers());
 
@@ -160,7 +175,7 @@ public class PlayerStatsManager : MonoBehaviour
             if (mod.StatType == StatModifierType.Retaliation)
             {
                 retaliationTotal += mod.Amount; // Sums up for multiple gems
-                continue; 
+                continue;
             }
             if (mod.StatType == StatModifierType.Executioner)
             {
@@ -172,7 +187,7 @@ public class PlayerStatsManager : MonoBehaviour
                 manaOnKillTotal += mod.Amount;
                 continue;
             }
-            
+
             // Sort them into the correct dictionary based on their Math Type
             if (mod.MathType == ModifierMathType.Flat)
             {
@@ -201,38 +216,50 @@ public class PlayerStatsManager : MonoBehaviour
         if (mana > 0f) yield return new GemModifier { StatType = StatModifierType.MaxMana, MathType = ModifierMathType.Flat, Amount = mana };
     }
 
+    /// <summary>What a blow from one hand does: its own gauntlet's damage, and everything that adds to the player's (gems,
+    /// the Codex, the Berserker gem).</summary>
+    public float DamageOf(bool right)
+    {
+        RunTimeGauntlet gauntlet = right ? PrimaryGauntlet : SecondaryGauntlet;
+        float damage = BaseDamage + (gauntlet != null && gauntlet.BaseGauntlet != null ? gauntlet.BaseGauntlet.Damage : 0f);
+        return (damage + GetFlatBonus(StatModifierType.PhysicalDamage)) * GetPercentMultiplier(StatModifierType.PhysicalDamage) * berserkerDamageMultiplier;
+    }
+
+    /// <summary>The element both hands share, which resonates (<see cref="AttackPassive.Resonant"/>), or Physical for none.</summary>
+    public ElementType Resonance
+    {
+        get
+        {
+            if (PrimaryGauntlet == null || SecondaryGauntlet == null) return ElementType.Physical;
+            return PrimaryGauntlet.Element == SecondaryGauntlet.Element ? PrimaryGauntlet.Element : ElementType.Physical;
+        }
+    }
+
     private void CalculateOffensiveStats()
     {
         // 1. Get Base from Player + Gauntlet
-        float primaryWeaponDamage = (PrimaryGauntlet != null && PrimaryGauntlet.BaseGauntlet != null) ? PrimaryGauntlet.BaseGauntlet.Damage : 0f;
         float primaryWeaponPoise = (PrimaryGauntlet != null && PrimaryGauntlet.BaseGauntlet != null) ? PrimaryGauntlet.BaseGauntlet.PoiseDamage : 0f;
 
-        float totalDamage = BaseDamage + primaryWeaponDamage;
         float totalPoiseDamage = BasePoiseDamage + primaryWeaponPoise;
 
         // 2. Add Flat Gem Bonuses
-        totalDamage += GetFlatBonus(StatModifierType.PhysicalDamage);
         totalPoiseDamage += GetFlatBonus(StatModifierType.PoiseDamage);
 
         // 3. Multiply by Persistent Gem Percentages (e.g., a gem that gives a permanent +10% damage)
-        totalDamage *= GetPercentMultiplier(StatModifierType.PhysicalDamage);
         totalPoiseDamage *= GetPercentMultiplier(StatModifierType.PoiseDamage);
 
-        // 4. Multiply by Dynamic/Event Multipliers (The Berserker Gem!)
-        totalDamage *= berserkerDamageMultiplier;
-
-        // 5. Finalize
-        CurrentDamage = totalDamage;
+        // 4. Finalize. Damage is each hand's own (DamageOf); the right's stands for the player's.
+        CurrentDamage = DamageOf(true);
         CurrentPoiseDamage = totalPoiseDamage;
     }
 
     private void CalculateDefensiveStats()
     {
         float totalHealth = BaseMaxHealth;
-        
+
         totalHealth += GetFlatBonus(StatModifierType.MaxHealth);
         totalHealth *= GetPercentMultiplier(StatModifierType.MaxHealth);
-        
+
         // Example of adding a Vanguard Gem (Damage reduction) logic here later!
 
         CurrentMaxHealth = totalHealth;
@@ -252,7 +279,7 @@ public class PlayerStatsManager : MonoBehaviour
         totalRecovery *= GetPercentMultiplier(StatModifierType.StaminaRecovery);
 
         // Prevent the delay from accidentally going below 0 seconds!
-        CurrentStaminaDelay = Mathf.Max(0f, totalDelay); 
+        CurrentStaminaDelay = Mathf.Max(0f, totalDelay);
         CurrentStaminaRegen = totalRecovery;
 
         totalStamina += GetFlatBonus(StatModifierType.MaxStamina);
@@ -279,11 +306,11 @@ public class PlayerStatsManager : MonoBehaviour
 
     private float GetPercentMultiplier(StatModifierType statType)
     {
-        // Returns a ready-to-multiply format. 
+        // Returns a ready-to-multiply format.
         // Example: If the dictionary holds 0.2 (representing 20%), this returns 1.2f.
         if (_percentBonuses.TryGetValue(statType, out float percent))
         {
-            return 1f + percent; 
+            return 1f + percent;
         }
         return 1f; // If no percentage modifier, multiplying by 1 changes nothing.
     }

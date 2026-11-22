@@ -17,7 +17,7 @@ public class StatusManager : MonoBehaviour
         for (int i = _activeStatuses.Count - 1; i >= 0; i--)
         {
             BaseStatusEffect status = _activeStatuses[i];
-            
+
             status.OnTick(_myEnemy);
 
             if (status.UpdateTimer(Time.deltaTime))
@@ -57,6 +57,7 @@ public class StatusManager : MonoBehaviour
 
         // The same status again refreshes the old one instead of stacking a second copy of it.
         BaseStatusEffect existing = GetStatusByID(newStatus.StatusID);
+        if (existing != null && existing.TakeIn(newStatus)) return;
         if (existing != null)
         {
             existing.OnRemove(_myEnemy);
@@ -80,8 +81,8 @@ public class StatusManager : MonoBehaviour
                 _activeStatuses.Remove(wetStatus);
 
                 Debug.Log("SYNERGY TRIGGERED: Electrocuted!");
-                //ApplyStatus(new StunStatus(3f)); 
-                
+                //ApplyStatus(new StunStatus(3f));
+
                 return true;
             }
         }

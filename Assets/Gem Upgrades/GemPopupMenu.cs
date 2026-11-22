@@ -36,7 +36,78 @@ public class GemPopupMenu : MonoBehaviour
     {
         Instance = this;
         _rectTransform = GetComponent<RectTransform>();
+        AddPouchButton();
+        Darken();
         gameObject.SetActive(false);
+    }
+
+    // Black iron and bone, like the rest of hell, where the panels were plain white.
+    private void Darken()
+    {
+        foreach (Image image in GetComponentsInChildren<Image>(true))
+            image.color = image.GetComponent<Button>() != null ? new Color32(0x5A, 0x22, 0x1C, 0xFF) : new Color32(0x23, 0x14, 0x1A, 0xFF);
+        foreach (TMPro.TMP_Text text in GetComponentsInChildren<TMPro.TMP_Text>(true)) text.color = new Color32(0xF6, 0xE2, 0xB8, 0xFF);
+        foreach (Button button in GetComponentsInChildren<Button>(true))
+        {
+            ColorBlock colors = button.colors;
+            colors.highlightedColor = colors.selectedColor = new Color(1.6f, 1.5f, 1.4f, 1f);
+            colors.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.6f);
+            button.colors = colors;
+        }
+    }
+
+    // A third place to send a gem, under the two gauntlets: the pouch.
+    private Button _pouchButton;
+
+    private void AddPouchButton()
+    {
+        if (subPanel == null || primaryButton == null) return;
+        _pouchButton = Instantiate(primaryButton, subPanel.transform).GetComponent<Button>();
+        _pouchButton.name = "Pouch";
+        _pouchButton.onClick = new Button.ButtonClickedEvent();
+        _pouchButton.onClick.AddListener(OnPouchClicked);
+        var localized = _pouchButton.GetComponentInChildren<UnityEngine.Localization.Components.LocalizeStringEvent>(true);
+        if (localized != null) localized.enabled = false;
+
+        // Three where there were two: the panel grows, and they spread over it.
+        var panel = (RectTransform)subPanel.transform;
+        panel.sizeDelta = new Vector2(panel.sizeDelta.x, panel.sizeDelta.y + 50f);
+        int row = 0;
+        foreach (Button button in subPanel.GetComponentsInChildren<Button>(true))
+            ((RectTransform)button.transform).anchoredPosition = new Vector2(0f, 52f - 52f * row++);
+    }
+
+    private void FreshenPouchButton()
+    {
+        if (_pouchButton == null) return;
+        TMPro.TMP_Text label = _pouchButton.GetComponentInChildren<TMPro.TMP_Text>(true);
+        if (label != null) label.text = MetaUi.L("Meta_Pouch");
+        bool inPouch = _targetGem != null && _targetGem.transform.parent != null && _targetGem.transform.parent.GetComponent<GemPouchSlot>() != null;
+        _pouchButton.interactable = !inPouch;
+        WirePanelNavigation(subPanel);
+    }
+
+    private void OnPouchClicked()
+    {
+        DraggableGem gem = _targetGem;
+        if (gem == null || InventoryManager.Instance == null || !InventoryManager.Instance.TryStash(gem))
+        {
+            FMODUnity.RuntimeManager.PlayOneShot("event:/UI/UI_Error"); // full
+            if (gem != null) gem.PlayRejectFeedback();
+            return;
+        }
+        FMODUnity.RuntimeManager.PlayOneShot("event:/Gems/Gem_Socket");
+        gem.PlayLandFeedback();
+        if (RewardMenuManager.Instance != null && RewardMenuManager.Instance.IsRewardModeActive()) RewardMenuManager.Instance.OnGemSlotted(gem);
+        PlayerStatsManager stats = FindFirstObjectByType<PlayerStatsManager>();
+        if (stats != null) stats.SyncWithUI(InventoryManager.Instance.primaryGauntlet, InventoryManager.Instance.secondaryGauntlet);
+        CloseMenu();
+        RefreshInventoryNavigation();
+        if (EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+            EventSystem.current.SetSelectedGameObject(gem.gameObject);
+        }
     }
 
     private void Update()
@@ -168,8 +239,8 @@ public class GemPopupMenu : MonoBehaviour
         }
     }
 
-    public void OnEquipClicked() { subPanel.SetActive(true); FocusSubMenu(); }
-    public void OnSwapClicked() { subPanel.SetActive(true); FocusSubMenu(); }
+    public void OnEquipClicked() { subPanel.SetActive(true); FreshenPouchButton(); FocusSubMenu(); }
+    public void OnSwapClicked() { subPanel.SetActive(true); FreshenPouchButton(); FocusSubMenu(); }
 
     private void FocusSubMenu()
     {
@@ -538,6 +609,14 @@ public class GemPopupMenu : MonoBehaviour
             return;
         }
 
+        // An infusion gem only goes in a Guard or Swift gauntlet; nor may a swap send one anywhere else.
+        if (!GemSwapFx.Fits(_targetGem, targetSlot) || (displacedGem != null && !GemSwapFx.Fits(displacedGem, sourceSlot)))
+        {
+            (displacedGem != null ? displacedGem : _targetGem).PlayRejectFeedback();
+            FMODUnity.RuntimeManager.PlayOneShot("event:/UI/UI_Error");
+            return;
+        }
+
         // A gem carried in from the reward board may not displace an equipped gem: that would push the
         // player's gem onto the board. Only a merge (below) or a swap between two gauntlet slots is allowed.
         if (displacedGem != null && displacedGem != _targetGem && !IsGauntletSlot(sourceSlot) &&
@@ -648,14 +727,8 @@ public class GemPopupMenu : MonoBehaviour
         if (InventoryManager.Instance != null) InventoryManager.Instance.AnimateSingleGemDrop(gem);
     }
 
-    /// <summary>True if this transform is an actual gauntlet socket rather than the reward board.</summary>
-    private static bool IsGauntletSlot(Transform candidate)
-    {
-        if (candidate == null) return false;
-
-        return candidate.GetComponent<GemDropSlot>() != null ||
-               candidate.GetComponent<SkillSlotManager>() != null;
-    }
+    /// <summary>True if this transform is an actual socket (or the pouch) rather than the reward board.</summary>
+    private static bool IsGauntletSlot(Transform candidate) => GemSwapFx.IsGauntletSlot(candidate);
 
     private void CancelPlacement()
     {

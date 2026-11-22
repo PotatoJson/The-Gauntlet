@@ -187,8 +187,8 @@ public class TutorialManager : MonoBehaviour
             "Nice job!",
             StoryDialogue.Text("Story_Tut_Punch_01"),
             "Now let's practice combat. I have spawned an enemy.",
-            $"Use {Key("LightAttack")} for Light Attack combos!",
-            $"Hold {Key("HeavyAttack")} to charge a Heavy Attack, and let go to swing.",
+            $"{Key("LightAttack")} is your left fist, {Key("HeavyAttack")} your right. Take turns: the same fist twice is slower!",
+            $"Hold either one to charge a Heavy Attack, and let go to swing.",
             $"Press {Key("LockOn")} to lock onto an enemy, and press it again to let go.",
             "Attacks use Stamina (the green bar), so don't swing wildly!"
         };

@@ -20,9 +20,6 @@ public class PlayerHealth : MonoBehaviour
     [SerializeField] private float healthRecoveryDelay = 5.0f; // 5 seconds of safety needed
     private float healthRecoveryTimer = 0f;
 
-    [Header("Defense & Posture")]
-    public bool isBlocking;
-
     [Header("Invincibility")]
     [SerializeField] private float invincibilityDuration = 0.5f;
     private float invincibilityTimer;
@@ -59,10 +56,10 @@ public class PlayerHealth : MonoBehaviour
     [Header("Haptic Feedback")]
     [Tooltip("Low frequency motor (left side). Heavy, deep rumble.")]
     [Range(0f, 1f)] [SerializeField] private float damageRumbleLow = 0.5f;
-    
+
     [Tooltip("High frequency motor (right side). Sharp, light vibration.")]
     [Range(0f, 1f)] [SerializeField] private float damageRumbleHigh = 0.8f;
-    
+
     [Tooltip("How long the controller vibrates when taking damage.")]
     [SerializeField] private float damageRumbleDuration = 0.25f;
 
@@ -112,7 +109,7 @@ public class PlayerHealth : MonoBehaviour
     {
         if (Time.time >= _crystalUntil) return false;
         EndCrystalShield();
-        FMODUnity.RuntimeManager.PlayOneShot("event:/Environment/Glass_Shatter", transform.position);
+        FMODUnity.RuntimeManager.PlayOneShot("event:/Boss/Glass_Shatter", transform.position);
         EnemyFx.Impact(transform.position, 1.6f, ElementReactions.EarthColour);
         if (ReactionVfx.Instance != null) ReactionVfx.Play(ReactionVfx.Instance.shieldBreak, transform.position, 1.6f);
         isInvincible = true; // the rest of that attack doesn't get through either
@@ -149,7 +146,7 @@ public class PlayerHealth : MonoBehaviour
     {
         if(_statsManager != null)
         {
-            _statsManager.OnStatsCalculated += HandleMaxHealthChange;  
+            _statsManager.OnStatsCalculated += HandleMaxHealthChange;
             _statsManager.OnStatsCalculated += HandleMaxPoiseChange;
         }
 
@@ -316,6 +313,7 @@ public class PlayerHealth : MonoBehaviour
     {
         Debug.Log("TakeDamage Test");
         if (IsDead || isInvincible) return;
+        if (TryGetComponent(out PlayerGuard guard) && guard.TryParry(attacker)) return;
         if (DebugInvincible) return;
         if (CrystalShieldTakes()) return;
 
@@ -326,12 +324,12 @@ public class PlayerHealth : MonoBehaviour
             return; // Completely ignore the damage!
         }
 
-        // ... Existing Parry/Block/Dodge logic would go here if uncommented ...
-
         // Enemies in later levels hit harder (the level's EnemySpawner sets it). Done here because every enemy
         // attack lands here, whatever its own damage field: swords, fireballs, beams, boss slams.
         BaseEnemy source = attacker != null ? attacker.GetComponentInParent<BaseEnemy>() : null;
         if (source != null) damage *= source.DamageScale;
+
+        bool blocked = guard != null && guard.Block(attacker, ref damage, ref poiseDamage);
 
         _currentHealth -= damage;
         _currentHealth = Mathf.Max(_currentHealth, 0);
@@ -343,8 +341,8 @@ public class PlayerHealth : MonoBehaviour
         invincibilityTimer = invincibilityDuration;
 
         TriggerHaptics(damageRumbleLow, damageRumbleHigh, damageRumbleDuration);
-        TriggerHitFeedback(damage);
-        if (_currentHealth > 0f) FMODUnity.RuntimeManager.PlayOneShot("event:/Player/Player_Hurt");
+        if (!blocked) TriggerHitFeedback(damage); // the guard's own jolt, if it was blocked
+        if (_currentHealth > 0f && !blocked) FMODUnity.RuntimeManager.PlayOneShot("event:/Player/Player_Hurt");
 
         OnHealthChanged?.Invoke(_currentHealth, maxHealth);
         Debug.Log("TakeDamage Test " + _currentHealth);
@@ -427,7 +425,9 @@ public class PlayerHealth : MonoBehaviour
     private int AdjustedPoiseDamage(int poiseDamage)
     {
         PlayerCombat combat = GetComponent<PlayerCombat>();
-        return combat != null ? Mathf.Max(1, Mathf.RoundToInt(poiseDamage * combat.IncomingPoiseMultiplier())) : poiseDamage;
+        if (combat == null) return poiseDamage;
+        float taken = combat.IncomingPoiseMultiplier();
+        return taken <= 0f ? 0 : Mathf.Max(1, Mathf.RoundToInt(poiseDamage * taken));
     }
 
     // Whether a hit this strong throws the player down, rather than making them stumble or flinch.
@@ -482,7 +482,7 @@ public class PlayerHealth : MonoBehaviour
         {
             Vector3 directionToAttacker = attacker.transform.position - transform.position;
             directionToAttacker.y = 0; // Keep rotation flat
-            
+
             if (directionToAttacker.sqrMagnitude > 0.01f)
             {
                 transform.rotation = Quaternion.LookRotation(directionToAttacker.normalized);
@@ -657,7 +657,7 @@ public class PlayerHealth : MonoBehaviour
         GetComponentInChildren<Animator>().SetTrigger("HitReaction");
 
         // Only do Hitstop for big attacks so it doesn't get annoying
-        if (damageAmount > 15f) 
+        if (damageAmount > 15f)
         {
             StartCoroutine(HitstopRoutine(0.1f)); // Freeze for 1/10th of a second
         }
@@ -666,13 +666,13 @@ public class PlayerHealth : MonoBehaviour
     private System.Collections.IEnumerator HitstopRoutine(float duration)
     {
         // Freeze time!
-        Time.timeScale = 0.05f; 
-        
+        Time.timeScale = 0.05f;
+
         // Wait in real-time so the freeze actually ends
-        yield return new WaitForSecondsRealtime(duration); 
-        
+        yield return new WaitForSecondsRealtime(duration);
+
         // Return to normal speed
-        Time.timeScale = 1f; 
+        Time.timeScale = 1f;
     }
 
     #region Haptics
@@ -684,7 +684,7 @@ public class PlayerHealth : MonoBehaviour
         {
             // Start the motors
             gamepad.SetMotorSpeeds(lowFrequency, highFrequency);
-            
+
             // Start a coroutine to stop the motors after 'duration'
             StartCoroutine(StopHapticsCoroutine(gamepad, duration));
         }

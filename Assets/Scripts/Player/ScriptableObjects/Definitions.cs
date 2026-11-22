@@ -24,6 +24,14 @@ public enum ElementType
     Lightning
 }
 
+/// <summary>How a gauntlet fights, where that isn't the usual punches and roll. Assets store this by number: append only.</summary>
+public enum GauntletStyle
+{
+    Normal,
+    Guard, // no roll: blocks and parries (PlayerGuard)
+    Swift, // quick jabs and a quick step, no heavy attack (PlayerCombat, PlayerMovement)
+}
+
 public enum EquipSlot
 {
     Primary,

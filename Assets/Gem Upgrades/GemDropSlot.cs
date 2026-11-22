@@ -156,6 +156,12 @@ public class GemDropSlot : MonoBehaviour, IDropHandler, IPointerEnterHandler, IP
                 return;
             }
 
+            if (!GemSwapFx.Fits(incomingGem, transform)) // an infusion gem, and not a gauntlet for one
+            {
+                FMODUnity.RuntimeManager.PlayOneShot("event:/UI/UI_Error");
+                return;
+            }
+
             foreach (Transform child in transform) { Destroy(child.gameObject); }
 
             incomingGem.parentAfterDrag = transform;

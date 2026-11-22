@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
@@ -29,11 +28,6 @@ public class LowResScreen : MonoBehaviour
         rect.anchoredPosition = Vector2.zero;
     }
 
-    private void OnEnable() => SceneManager.sceneLoaded += OnSceneLoaded;
-    private void OnDisable() => SceneManager.sceneLoaded -= OnSceneLoaded;
-
-    private void OnSceneLoaded(Scene scene, LoadSceneMode mode) => RetargetCameras(_authored);
-
     private void LateUpdate()
     {
         if (_authored == null) return;
@@ -56,27 +50,25 @@ public class LowResScreen : MonoBehaviour
             };
             _fitted.Create();
 
-            RetargetCameras(_authored);
+            DrawInto(_fitted);
             if (old != null)
             {
-                RetargetCameras(old);
                 old.Release();
                 Destroy(old);
             }
         }
 
         if (_image.texture != _fitted) _image.texture = _fitted;
+        DrawInto(_fitted);
     }
 
-    private static void RetargetCameras(RenderTexture from)
+    // Whichever camera is the player's, whatever its scene set it up to draw into: Hell's had no target at all, so a run
+    // resumed there (where that camera is the one that's kept) was drawn at full resolution, with no filter.
+    private static void DrawInto(RenderTexture target)
     {
-        if (_fitted == null || from == null) return;
-
-        foreach (Camera cam in FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-        {
-            if (cam.targetTexture != from) continue;
-            cam.targetTexture = _fitted;
-            cam.ResetAspect();
-        }
+        Camera cam = PlayerCamera.Instance != null ? PlayerCamera.Instance.cameraObject : null;
+        if (cam == null || cam.targetTexture == target) return;
+        cam.targetTexture = target;
+        cam.ResetAspect();
     }
 }

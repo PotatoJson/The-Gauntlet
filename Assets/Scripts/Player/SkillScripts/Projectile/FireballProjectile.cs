@@ -19,15 +19,16 @@ public class FireballProjectile : BaseSkillProjectile
     public GameObject ExplosionVFX;
     public GameObject FeedingVFXPrefab; //attached to hand
 
-    public float BurnDps = 5f;
+    [Tooltip("Of the hit, every second: it grows with the player's damage and the gem's tier")]
+    public float BurnShare = 0.1f;
     public float BurnDuration = 4f;
     private float _currentSpeed;
 
     private float _growthTimer = 0f;
     private Vector3 _initialScale;
-    private Vector3 _initialPosition; 
-    private Vector3 _targetPosition;  
-    
+    private Vector3 _initialPosition;
+    private Vector3 _targetPosition;
+
     public override void Initialize(float playerDamage, float playerPoise, Transform target)
     {
         base.Initialize(playerDamage, playerPoise, target);
@@ -68,7 +69,7 @@ public class FireballProjectile : BaseSkillProjectile
             _growthTimer += Time.fixedDeltaTime;
             float progress = Mathf.Clamp01(_growthTimer / GrowthDuration);
             transform.localScale = Vector3.Lerp(_initialScale, _initialScale * MaxScaleMult, progress);
-            
+
             // NEW: Lerp Position upwards
             transform.position = Vector3.Lerp(_initialPosition, _targetPosition, progress);
 
@@ -82,7 +83,7 @@ public class FireballProjectile : BaseSkillProjectile
         {
             Vector3 aimPoint = _target.position + (Vector3.up * 1f);
             Vector3 directionToTarget = (aimPoint - transform.position).normalized;
-            
+
             // Smoothly rotate toward the target
             Quaternion targetRotation = Quaternion.LookRotation(directionToTarget);
             _rb.MoveRotation(Quaternion.Slerp(transform.rotation, targetRotation, TrackingTurnSpeed * Time.fixedDeltaTime));
@@ -95,11 +96,10 @@ public class FireballProjectile : BaseSkillProjectile
     {
         if (_growthTimer < GrowthDuration) return;
 
-        Debug.Log($"<color=orange>[PROJECTILE DEBUG]</color> {gameObject.name} collided with: <b>{other.gameObject.name}</b> | Tag: {other.tag} | Layer: {LayerMask.LayerToName(other.gameObject.layer)}");
-        if (other.CompareTag("Player")) return;
+        if (PassesThrough(other)) return;
 
         if (ExplosionVFX != null) Instantiate(ExplosionVFX, transform.position, Quaternion.identity);
-        HashSet<GameObject> alreadyHit = new HashSet<GameObject>();
+        HashSet<BaseEnemy> alreadyHit = new HashSet<BaseEnemy>();
         Collider[] hitColliders = Physics.OverlapSphere(transform.position, ExplosionRadius);
 
         foreach (Collider hit in hitColliders)
@@ -108,16 +108,11 @@ public class FireballProjectile : BaseSkillProjectile
 
             if (hit.TryGetComponent<BaseEnemy>(out BaseEnemy enemyScript))
             {
-                // Group by root object
-                GameObject enemyRoot = hit.transform.root.gameObject;
-                
-                if (alreadyHit.Add(enemyRoot))
+                if (alreadyHit.Add(enemyScript))
                 {
-                    enemyScript.TakeDamage(_calculatedDamage);
-                    if (enemyScript.TryGetComponent<StatusManager>(out StatusManager statusManager))
-                    {
-                        statusManager.ApplyStatus(new BurnStatus(BurnDps, BurnDuration));
-                    }
+                    Hit(enemyScript, _calculatedDamage, ElementReactions.SkillHits);
+                    if (!enemyScript.IsDead())
+                        StatusManager.For(enemyScript).ApplyStatus(new BurnStatus(Mathf.Max(1f, _calculatedDamage * BurnShare), BurnDuration, AttackPassiveEffects.BurnStacks(Gem)));
 
                     if (MetricsTracker.Instance != null)
                     {
@@ -137,7 +132,7 @@ public class FireballProjectile : BaseSkillProjectile
 
         foreach (Collider hit in hitColliders)
         {
-            if (hit.TryGetComponent<BaseEnemy>(out BaseEnemy enemy))
+            if (hit.TryGetComponent<BaseEnemy>(out BaseEnemy enemy) && !enemy.IsDead())
             {
                 float dist = Vector3.Distance(center, hit.transform.position);
                 if (dist < minDistance)

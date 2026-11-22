@@ -5,14 +5,22 @@ using UnityEngine.Localization;
 public enum ElementReaction { None, Shatter, Overload, Firestorm, Superconduct, Blizzard, Tempest, Crystallise }
 
 /// <summary>
-/// Two gauntlets of different elements react. A punch from an elemental gauntlet marks the enemy with its element
-/// for a moment; a punch from the OTHER gauntlet, of another element, inside that moment sets off a reaction and
-/// clears the mark. Combos alternate fists, so a pair of elements reacts naturally in a string of hits; a cooldown
-/// per enemy keeps it to about one reaction per combo.
+/// Two gauntlets of different elements react. Every hit from an elemental gauntlet builds its element up on the enemy, until
+/// there's enough of both (<see cref="RuleFor"/>). A small enemy reacts there and then; a tougher one's held, primed, until
+/// both fists strike it together (the Twin Strike) or a fully drawn arrow does. A heavy counts for two hits, a Swift
+/// gauntlet's jab for half of one. What an enemy dies with passes to the nearest. What's been built up shows
+/// over the enemy's head (<see cref="ReactionMeter"/>), and drains if it's left alone.
 ///
-/// Works from the gauntlets' elements alone; Physical (the plain gauntlet) never marks. The Attunement gem (the
-/// passive skill gem) is what makes reactions strong: alone they are half strength, and each gauntlet of the pair with
-/// Attunement adds half to the full strength again, more at higher gem tiers (see <see cref="Power"/>).
+/// A reaction's damage comes from the damage that built it up, so it's worth as much to a slow, hard hitter as to a quick
+/// one, and grows with the player's own.
+///
+/// A Guard or Swift gauntlet has no element until an infusion gem gives it one (<see cref="StatGemData.Infusion"/>). With
+/// none, a Swift gauntlet's jabs are a catalyst instead: each primes the enemy, and the other gauntlet's next elemental hit
+/// spends it, on a stronger reaction if it sets one off, or on a harder hit.
+///
+/// Works from the gauntlets' elements alone; Physical (the plain gauntlet) never builds up. The Attunement gem (the
+/// passive skill gem) is what makes reactions strong: each gauntlet of the pair with it adds to them, more at higher gem
+/// tiers (see <see cref="Power"/>).
 ///
 ///   Fire + Ice        Shatter       a big burst on the target
 ///   Fire + Lightning  Overload      an explosion that hits everything around it
@@ -24,24 +32,42 @@ public enum ElementReaction { None, Shatter, Overload, Firestorm, Superconduct, 
 /// </summary>
 public static class ElementReactions
 {
-    public const float MarkSeconds = 3f;
-    public const float CooldownSeconds = 2.5f;
+    // Building up, in hits
+    private const float HeavyHits = 2f, JabHits = 0.5f;
+    public const float CooldownSeconds = 1f;           // after a reaction, before it starts again
+    private const float PassRadius = 5f;               // what a dying enemy has goes this far
 
-    // Strength: half with no Attunement; each attuned gauntlet adds 0.5 x its gem tier's multiplier (1 / 1.5 / 2).
-    public const float BasePower = 0.5f;
-    public const float PowerPerAttunement = 0.5f;
+    /// <summary>What it takes: hits in all, at least this many of each element; and whether it goes off by itself.</summary>
+    public struct Rule
+    {
+        public int Total, Each;
+        public bool Auto;
+        /// <summary>The most one element can be of it.</summary>
+        public int Most => Total - Each;
+    }
+
+    // Strength: what there is with no Attunement; each attuned gauntlet adds this x its gem tier's multiplier (1 / 1.5 / 2).
+    public const float BasePower = 0.6f, MaxPower = 2f;
+    public const float PowerPerAttunement = 0.4f;
     private const float MinTimeScale = 0.5f, MaxTimeScale = 1.5f; // lock-up and shield last this much less / more at most
 
-    // Sizes, as multiples of the punch that set the reaction off.
-    private const float ShatterDamage = 3f;
-    private const float OverloadDamage = 1.5f, OverloadRadius = 4f;
-    private const float FirestormBurnPerSecond = 0.4f, FirestormSeconds = 4f, FirestormRadius = 5f;
-    private const float SuperconductDamage = 1f, SuperconductSeconds = 1.5f, SuperconductBossSeconds = 0.6f;
-    private const float BlizzardDamage = 0.5f, BlizzardRadius = 5f;
-    private const int BlizzardStacks = 3;
-    private const float TempestDamage = 1f, TempestRadius = 8f;
+    // Sizes, as shares of the damage that built it up (both elements').
+    private const float ShatterDamage = 0.4f;
+    private const float OverloadDamage = 0.25f, OverloadRadius = 4f;
+    private const float FirestormBurnPerSecond = 0.07f, FirestormSeconds = 4f, FirestormRadius = 5f;
+    private const float SuperconductDamage = 0.2f, SuperconductSeconds = 1.8f, SuperconductBossSeconds = 0.8f;
+    private const float BlizzardDamage = 0.12f, BlizzardRadius = 5f;
+    private const int BlizzardStacks = 4;
+    private const float TempestDamage = 0.18f, TempestRadius = 8f;
     private const int TempestJumps = 5;
-    private const float CrystalliseDamage = 1f, CrystalShieldSeconds = 6f;
+    private const float CrystalliseDamage = 0.2f, CrystalShieldSeconds = 6f;
+
+    // A Swift gauntlet's jabs, with no element of their own
+    public const int MaxCatalyst = 5;
+    private const float JabSeconds = 4f;               // what they've built up is gone this long after the last one
+    private const float CatalystPerJab = 0.1f;         // onto the reaction, up to +50%...
+    private const float CatalystHitPerJab = 0.2f;      // ...or onto the hit, where there's none to be had, up to double
+    private static readonly Color CatalystColour = new Color(0.85f, 0.6f, 1f);
 
     public static readonly Color FireColour = new Color(1f, 0.45f, 0.12f);
     public static readonly Color IceColour = new Color(0.45f, 0.8f, 1f);
@@ -65,48 +91,117 @@ public static class ElementReactions
         return ElementReaction.None;
     }
 
+    /// <summary>A small enemy takes three hits, however they're shared; a tougher one three of each, a boss five.</summary>
+    public static Rule RuleFor(BaseEnemy enemy)
+    {
+        if (enemy is DemonBoss || enemy is HellLord || enemy is InkShadow) return new Rule { Total = 10, Each = 5 };
+        if (enemy is EliteEnemy || enemy is ShieldEnemy || enemy is CasterEnemy) return new Rule { Total = 6, Each = 3 };
+        return new Rule { Total = 3, Each = 1, Auto = true };
+    }
+
     /// <summary>
-    /// How strong a reaction is, from the Attunement on each of the two gauntlets: 0.5 with none, +0.5 / 0.75 / 1 for
-    /// each attuned gauntlet by its gem tier (I / II / III). One attuned tier I gauntlet = 1 (full strength).
+    /// How strong a reaction is, from the Attunement on each of the two gauntlets: 0.6 with none, +0.4 / 0.6 / 0.8 for
+    /// each attuned gauntlet by its gem tier (I / II / III), and never more than 2. One attuned tier I gauntlet = 1.
     /// </summary>
     public static float Power(AttackPassive first, AttackPassive second)
     {
-        float power = BasePower;
-        if (first.Active) power += PowerPerAttunement * first.Strength;
-        if (second.Active) power += PowerPerAttunement * second.Strength;
-        return power;
+        return Mathf.Min(MaxPower, BasePower + Share(first) + Share(second));
     }
 
-    /// <summary>A punch landed: marks the enemy, or sets off a reaction with the other fist's mark.</summary>
-    /// <param name="attunement">The punching gauntlet's Attunement (its passive skill gem), if any.</param>
-    public static void OnPunch(HitboxController fist, ElementType element, AttackPassive attunement, BaseEnemy enemy, int damage)
-    {
-        if (element == ElementType.Physical || enemy == null) return;
+    // Attunement's half and more; an infusion gem, which is already the element itself, only what its tier adds.
+    private static float Share(AttackPassive gem) =>
+        (gem.Active ? PowerPerAttunement * gem.Strength : 0f)
+        + (gem.Infusion > 0 ? PowerPerAttunement * (GemTierInfo.SkillDamageMultiplier(gem.Infusion) - 1f) : 0f);
 
-        ElementMark mark = ElementMark.For(enemy);
-        bool reacts = mark.Fist != null && mark.Fist != fist && mark.Element != element
-                      && Time.time - mark.Since <= MarkSeconds && Time.time >= mark.CooldownUntil;
-        if (reacts)
+    // Building up, in hits: a skill's own hit, and what it splashes or ticks.
+    public const float SkillHits = 2f, SkillSplashHits = 1f;
+
+    /// <summary>A punch (or an arrow) landed: builds its element up on the enemy, and sets off the reaction when both are there.</summary>
+    /// <param name="attunement">The punching gauntlet's Attunement (its passive skill gem), if any.</param>
+    /// <param name="detonates">Sets off what's primed, as both fists of a Twin Strike do.</param>
+    public static void OnPunch(HitboxController fist, ElementType element, AttackPassive attunement, BaseEnemy enemy, int damage, bool heavy, bool detonates = false)
+    {
+        if (element != ElementType.Physical)
         {
-            ElementReaction reaction = Between(mark.Element, element);
-            float power = Power(mark.Attunement, attunement);
-            mark.Clear();
-            mark.CooldownUntil = Time.time + CooldownSeconds;
-            Trigger(reaction, enemy, Mathf.Max(5, damage), power, fist, mark.Element == ElementType.Earth ? element : mark.Element, element);
+            OnHit(fist, element, attunement, enemy, damage, attunement.Twin ? 1f : heavy ? HeavyHits : attunement.Jab ? JabHits : 1f, detonates || attunement.Twin);
             return;
         }
 
-        if (!enemy.IsDead()) mark.Set(fist, element, attunement);
+        // A bare Swift gauntlet's jab: primes them for the other hand.
+        if (enemy == null || fist == null || !attunement.Jab || enemy.IsDead()) return;
+        ElementMark mark = ElementMark.For(enemy);
+        mark.LastJab = Time.time;
+        mark.CatalystFist = fist;
+        mark.Catalyst = Mathf.Min(MaxCatalyst, mark.Catalyst + 1);
+        HellFx.ElementHit(enemy.transform.position + Vector3.up, 0.5f + 0.2f * mark.Catalyst, CatalystColour);
     }
 
-    private static void Trigger(ElementReaction reaction, BaseEnemy target, float punch, float power, MonoBehaviour runner, ElementType first, ElementType second)
+    /// <summary>Anything of an element landed (a punch, an arrow, a skill), from the gauntlet on <paramref name="fist"/>:
+    /// builds it up by this many hits' worth.</summary>
+    public static void OnHit(HitboxController fist, ElementType element, AttackPassive attunement, BaseEnemy enemy, float damage, float hits, bool detonates = false)
+    {
+        if (enemy == null || fist == null || element == ElementType.Physical) return;
+
+        ElementMark mark = ElementMark.For(enemy);
+        Vector3 at = enemy.transform.position + Vector3.up;
+
+        // What the other hand's bare jabs have built up, spent on this.
+        if (Time.time - mark.LastJab > JabSeconds) mark.Catalyst = 0;
+        int catalyst = mark.CatalystFist != fist ? mark.Catalyst : 0;
+        if (catalyst > 0) mark.Catalyst = 0;
+
+        PlayerCombat combat = fist.GetComponentInParent<PlayerCombat>();
+        bool right = combat != null && fist == combat.RightFist;
+        ElementType other = OtherHand(combat, right);
+        ElementReaction reaction = Between(element, other);
+        if (reaction != ElementReaction.None && Time.time >= mark.CooldownUntil)
+        {
+            HellFx.ElementHit(at, 0.4f + 0.3f * hits, PlayerBow.Colour(element));
+            if (mark.Build(right, element, other, hits, damage, attunement, detonates, out float built, out AttackPassive otherGem))
+            {
+                mark.CooldownUntil = Time.time + CooldownSeconds;
+                Trigger(reaction, enemy, Mathf.Max(5f, built), Power(otherGem, attunement) * (1f + CatalystPerJab * catalyst), fist,
+                    other == ElementType.Earth ? element : other, element);
+                return;
+            }
+            if (mark.Primed && !enemy.IsDead()) combat.TeachTwin();
+        }
+        if (catalyst == 0 || enemy.IsDead()) return;
+        HellFx.ElementHit(at, 0.8f + 0.25f * catalyst, PlayerBow.Colour(element));
+        Hurt(enemy, damage * CatalystHitPerJab * catalyst);
+    }
+
+    /// <summary>An enemy dies with some built up: it goes to the nearest, who hasn't long to wait for it.</summary>
+    public static void PassOn(ElementMark from, BaseEnemy dead)
+    {
+        BaseEnemy nearest = null;
+        float best = PassRadius;
+        foreach (BaseEnemy enemy in Around(dead.transform.position, PassRadius))
+        {
+            float away = Vector3.Distance(enemy.transform.position, dead.transform.position);
+            if (enemy == dead || away >= best) continue;
+            best = away;
+            nearest = enemy;
+        }
+        if (nearest != null) PassedOn.Send(from, dead.transform.position + Vector3.up, nearest);
+    }
+
+    private static ElementType OtherHand(PlayerCombat combat, bool right)
+    {
+        PlayerStatsManager stats = combat != null ? combat.GetComponent<PlayerStatsManager>() : null;
+        if (stats == null) return ElementType.Physical;
+        RunTimeGauntlet gauntlet = right ? stats.SecondaryGauntlet : stats.PrimaryGauntlet;
+        return gauntlet != null ? gauntlet.Element : ElementType.Physical;
+    }
+
+    private static void Trigger(ElementReaction reaction, BaseEnemy target, float built, float power, MonoBehaviour runner, ElementType first, ElementType second)
     {
         Vector3 at = target.transform.position + Vector3.up;
         Color colour = ColourOf(reaction, first, second);
         // Bigger word for a stronger reaction: half strength is small, fully attuned at tier III is large.
-        ReactionPopup.Show(at + Vector3.up * 1.4f, Name(reaction), colour, Mathf.Lerp(0.75f, 1.4f, Mathf.InverseLerp(BasePower, 2.5f, power)));
+        ReactionPopup.Show(at + Vector3.up * 1.4f, Name(reaction), colour, Mathf.Lerp(0.75f, 1.4f, Mathf.InverseLerp(BasePower, MaxPower, power)));
 
-        float hit = punch * power; // every damage and burn below scales with the strength
+        float hit = built * power; // every damage and burn below scales with the strength
         float timeScale = Mathf.Clamp(power, MinTimeScale, MaxTimeScale);
         ReactionVfx fx = ReactionVfx.Instance;
         Vector3 feet = target.transform.position;
@@ -122,7 +217,7 @@ public static class ElementReactions
                     ReactionVfx.Play(fx.shatterBurst, at, 2.2f);
                     ReactionVfx.Play(fx.shatterCross, at, 1.6f);
                 }
-                Sound("event:/Environment/Glass_Shatter", at);
+                Sound("event:/Boss/Glass_Shatter", at);
                 Kick(0.12f);
                 break;
 
@@ -195,7 +290,7 @@ public static class ElementReactions
                 Hurt(target, hit * CrystalliseDamage);
                 EnemyFx.GroundCrack(feet, 2f, colour);
                 if (fx != null) ReactionVfx.Play(fx.groundHit, feet, 1.8f);
-                Sound("event:/Environment/Glass_Shatter", at);
+                Sound("event:/Boss/Glass_Shatter", at);
                 Kick(0.08f);
                 PlayerHealth player = Object.FindFirstObjectByType<PlayerHealth>();
                 if (player != null) player.GrantCrystalShield(CrystalShieldSeconds * timeScale, colour);
@@ -255,28 +350,188 @@ public static class ElementReactions
     };
 }
 
-/// <summary>The element a punch left on an enemy, waiting for the other fist (see <see cref="ElementReactions"/>).</summary>
+/// <summary>What's been built up on an enemy of the player's two elements (see <see cref="ElementReactions"/>).</summary>
 public class ElementMark : MonoBehaviour
 {
-    public HitboxController Fist { get; private set; }
-    public ElementType Element { get; private set; }
-    public float Since { get; private set; }
-    public AttackPassive Attunement { get; private set; }
+    private const float KeepSeconds = 6f, KeepPrimedSeconds = 14f; // left alone this long (primed, this long)...
+    private const float DrainPerSecond = 0.8f; // ...it drains, this many hits a second
+
+    public class Meter
+    {
+        public ElementType Element;
+        public float Hits;     // so far
+        public float Damage;   // that they did
+        public float LastHit;
+        public AttackPassive Gem;
+        public bool Right;     // whose hand's it is
+    }
+
+    /// <summary>The two being built up (or none), in the order they were met.</summary>
+    public readonly List<Meter> Meters = new List<Meter>();
+    public ElementReactions.Rule Rule { get; private set; }
     public float CooldownUntil;
+    private BaseEnemy _enemy;
+    private bool _passed;
+
+    // A bare Swift gauntlet's jabs: how primed they've left it.
+    public int Catalyst;
+    public HitboxController CatalystFist;
+    public float LastJab;
+
+    private readonly Dictionary<ElementType, float> _counts = new Dictionary<ElementType, float>();
+
+    /// <summary>Counts hits of an element (or halves of one) on this enemy: true each time there've been enough.</summary>
+    public bool Counts(ElementType element, float hits, float enough)
+    {
+        _counts.TryGetValue(element, out float so);
+        so += hits;
+        bool there = so >= enough - 0.001f;
+        _counts[element] = there ? so - enough : so;
+        return there;
+    }
+
+    /// <summary>Goes up by one at each reaction.</summary>
+    public int Reactions { get; private set; }
 
     public static ElementMark For(BaseEnemy enemy)
     {
         ElementMark mark = enemy.GetComponent<ElementMark>();
-        return mark != null ? mark : enemy.gameObject.AddComponent<ElementMark>();
+        if (mark != null) return mark;
+        mark = enemy.gameObject.AddComponent<ElementMark>();
+        mark._enemy = enemy;
+        mark.Rule = ElementReactions.RuleFor(enemy);
+        ReactionMeter.Show(enemy, mark);
+        return mark;
     }
 
-    public void Set(HitboxController fist, ElementType element, AttackPassive attunement)
+    /// <summary>All there, of both.</summary>
+    public bool Primed => Meters.Count == 2 && Meters[0].Hits > Rule.Each - 0.01f && Meters[1].Hits > Rule.Each - 0.01f
+                          && Meters[0].Hits + Meters[1].Hits > Rule.Total - 0.01f;
+
+    /// <summary>Adds to one element. True if it's all there and goes off: both are spent.</summary>
+    public bool Build(bool right, ElementType element, ElementType other, float hits, float damage, AttackPassive gem, bool detonates,
+        out float built, out AttackPassive otherGem)
     {
-        Fist = fist;
-        Element = element;
-        Attunement = attunement;
-        Since = Time.time;
+        Meters.RemoveAll(m => m.Element != element && m.Element != other); // another gauntlet's, from before
+        Meter mine = Of(element), theirs = Of(other);
+        mine.Right = right;
+        theirs.Right = !right;
+
+        Add(mine, theirs, hits, damage);
+        mine.LastHit = Time.time;
+        mine.Gem = gem;
+
+        built = 0f;
+        otherGem = theirs.Gem;
+        if (!Primed || !(Rule.Auto || detonates)) return false;
+        built = mine.Damage + theirs.Damage;
+        Meters.Clear();
+        Reactions++;
+        return true;
     }
 
-    public void Clear() => Fist = null;
+    private void Add(Meter to, Meter other, float hits, float damage)
+    {
+        float room = Mathf.Min(Rule.Most - to.Hits, Rule.Total - to.Hits - other.Hits);
+        if (room <= 0f || hits <= 0f) return;
+        to.Damage += damage * Mathf.Min(1f, room / hits); // only what went into it
+        to.Hits += Mathf.Min(room, hits);
+    }
+
+    /// <summary>Takes on what another enemy died with, if it's of the same two elements (or this has none yet).</summary>
+    public void TakeOn(List<Meter> passed)
+    {
+        if (passed.Count != 2 || Meters.Exists(m => !passed.Exists(p => p.Element == m.Element))) return;
+        foreach (Meter from in passed)
+        {
+            Meter mine = Of(from.Element), other = Of(passed.Find(p => p != from).Element);
+            mine.Right = from.Right;
+            other.Right = !from.Right;
+            Add(mine, other, from.Hits, from.Damage);
+            mine.LastHit = Time.time;
+            mine.Gem = from.Gem;
+        }
+    }
+
+    private Meter Of(ElementType element)
+    {
+        Meter meter = Meters.Find(m => m.Element == element);
+        if (meter == null) Meters.Add(meter = new Meter { Element = element });
+        return meter;
+    }
+
+    private void Update()
+    {
+        if (_enemy != null && _enemy.IsDead())
+        {
+            if (_passed) return;
+            _passed = true;
+            if (Meters.Exists(m => m.Hits > 0f)) ElementReactions.PassOn(this, _enemy);
+            return;
+        }
+
+        bool any = false;
+        float keep = Primed ? KeepPrimedSeconds : KeepSeconds;
+        foreach (Meter meter in Meters)
+        {
+            if (meter.Hits > 0f && Time.time - meter.LastHit > keep)
+            {
+                float left = Mathf.Max(0f, meter.Hits - DrainPerSecond * Time.deltaTime);
+                meter.Damage *= left / meter.Hits;
+                meter.Hits = left;
+            }
+            any |= meter.Hits > 0f;
+        }
+        if (!any) Meters.Clear();
+        if (Catalyst > 0 && Time.time - LastJab > 4f) Catalyst = 0;
+    }
+}
+
+/// <summary>What an enemy died with, on its way to the next: a streak of each element.</summary>
+public class PassedOn : MonoBehaviour
+{
+    private const float Seconds = 0.4f;
+
+    private readonly List<ElementMark.Meter> _meters = new List<ElementMark.Meter>();
+    private readonly List<Transform> _streaks = new List<Transform>();
+    private Vector3 _from;
+    private BaseEnemy _to;
+    private float _t;
+
+    public static void Send(ElementMark mark, Vector3 from, BaseEnemy to)
+    {
+        var passed = new GameObject("PassedOn").AddComponent<PassedOn>();
+        passed._meters.AddRange(mark.Meters);
+        passed._from = from;
+        passed._to = to;
+        foreach (ElementMark.Meter meter in mark.Meters)
+        {
+            if (meter.Hits <= 0f) continue;
+            Transform streak = new GameObject("Streak").transform;
+            streak.SetParent(passed.transform, false);
+            streak.position = from;
+            HellFx.Trail(streak, from, 0.3f, 0.25f, Hue.From(PlayerBow.Colour(meter.Element))).emitting = true;
+            passed._streaks.Add(streak);
+        }
+    }
+
+    private void Update()
+    {
+        _t += Time.deltaTime;
+        float u = Mathf.Clamp01(_t / Seconds);
+        if (_to == null || _to.IsDead()) { Destroy(gameObject, 0.3f); enabled = false; return; }
+
+        Vector3 end = _to.transform.position + Vector3.up;
+        Vector3 side = Vector3.Cross(Vector3.up, end - _from).normalized;
+        for (int i = 0; i < _streaks.Count; i++)
+        {
+            float swing = (_streaks.Count == 1 ? 0f : i == 0 ? 1f : -1f) * Mathf.Sin(u * Mathf.PI) * 0.7f;
+            _streaks[i].position = Vector3.Lerp(_from, end, u * u) + side * swing + Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.8f;
+        }
+        if (u < 1f) return;
+        ElementMark.For(_to).TakeOn(_meters);
+        foreach (ElementMark.Meter meter in _meters) if (meter.Hits > 0f) HellFx.ElementHit(end, 0.9f, PlayerBow.Colour(meter.Element));
+        enabled = false;
+        Destroy(gameObject, 0.3f);
+    }
 }

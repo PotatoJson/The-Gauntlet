@@ -29,13 +29,29 @@ public class ConflictManager : MonoBehaviour
 
         if (!string.IsNullOrEmpty(duplicate.action))
         {
-            string keyName = InputControlPath.ToHumanReadableString(newPath,
-                InputControlPath.HumanReadableStringOptions.OmitDevice);
+            string keyName = InputHelper.KeyName(InputControlPath.ToHumanReadableString(newPath,
+                InputControlPath.HumanReadableStringOptions.OmitDevice));
 
-            return conflictWarningString.GetLocalizedString(keyName, duplicate.action, action.name);
+            return conflictWarningString.GetLocalizedString(keyName, ActionName(duplicate.action), ActionName(action.name));
         }
 
         return null; // No conflict!
+    }
+
+    // What the Controls page calls an action.
+    private static string ActionName(string action)
+    {
+        string key = action switch
+        {
+            "LightAttack" => "Tut_Light",
+            "HeavyAttack" => "Tut_Heavy",
+            "Move" => "Tut_Move",
+            "RewardsMenu" => "openreward",
+            "OpenInventory" => "inventory",
+            _ => action.ToLowerInvariant(),
+        };
+        var entry = UnityEngine.Localization.Settings.LocalizationSettings.StringDatabase.GetTableEntry("UIStrings", key).Entry;
+        return entry != null ? entry.GetLocalizedString() : action;
     }
 
     // CHANGED: Now accepts the button that triggered it, so it knows where to return focus!

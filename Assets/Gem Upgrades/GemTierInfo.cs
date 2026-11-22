@@ -30,6 +30,9 @@ public static class GemTierInfo
 
     public static Color TierColor(int tier) => Colors[Index(tier)];
 
+    /// <summary>The tier's colour, lit enough to read on the dark gem card.</summary>
+    public static Color TierGlow(int tier) => Index(tier) == 0 ? new Color(0.78f, 0.7f, 0.6f) : Color.Lerp(Colors[Index(tier)], Color.white, 0.35f);
+
     public static string RomanNumeral(int tier) => Roman[Index(tier)];
 
     /// <summary>"Tier 2 - Polished", in the current language.</summary>

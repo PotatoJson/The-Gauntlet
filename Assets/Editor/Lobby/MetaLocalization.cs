@@ -3,7 +3,7 @@ using UnityEditor.Localization;
 using UnityEngine.Localization.Tables;
 
 /// <summary>
-/// The hub's text, in the four languages the game ships: the "Meta" string table (Assets/Localization/Meta*).
+/// The hub's text, in English, German, Japanese and Chinese (Korean is in KoreanLocalization): the "Meta" string table (Assets/Localization/Meta*).
 /// Tools > Lobby > Write Meta Strings creates or updates it. Edit the lines here, or in the Localization Tables window
 /// after (re-running this would overwrite edits made there).
 /// </summary>
@@ -113,6 +113,7 @@ public static class MetaLocalization
 
         new[] { "Meta_Prompt_Scribe", "{0}  Read the Codex", "{0}  Den Kodex lesen", "{0}  写本を読む", "{0}  阅读典籍" },
         new[] { "Meta_Prompt_Binder", "{0}  Browse the Bindery", "{0}  Die Buchbinderei ansehen", "{0}  製本屋を覗く", "{0}  浏览装订坊" },
+        new[] { "Meta_Prompt_Interact", "Press {0} to interact", "{0} drücken zum Interagieren", "{0}で調べる", "按{0}互动" },
         new[] { "Meta_Prompt_Gate", "{0}  Descend into Hell", "{0}  In die Hölle hinabsteigen", "{0}  地獄へ降りる", "{0}  下行至地狱" },
         new[] { "Meta_Revived", "The page turns back. Not yet the end.", "Die Seite blättert zurück. Noch nicht das Ende.", "頁が戻る。まだ終わりではない。", "书页翻回。尚未结束。" },
 
@@ -172,6 +173,80 @@ public static class MetaLocalization
         new[] { "Meta_Pause_Ink", "{0} Soul Ink   ·   {1} runs   ·   {2} escapes", "{0} Seelentinte   ·   {1} Läufe   ·   {2} entkommen", "ソウルインク{0}   ·   挑戦{1}   ·   脱出{2}", "魂墨{0}   ·   冒险{1}   ·   逃出{2}" },
         new[] { "Meta_Pause_Wearing", "Wearing: {0}  {1}", "Getragen: {0}  {1}", "装備：{0}  {1}", "佩戴：{0}  {1}" },
         new[] { "Meta_Pause_WearingNone", "Wearing nothing", "Nichts getragen", "装飾品なし", "未佩戴饰品" },
+
+        // ---- the HUD, and the names of keys (InputHelper.KeyName)
+        new[] { "Meta_AutoSave", "Auto-saving", "Speichert", "オートセーブ中", "自动保存中" },
+        new[] { "Meta_LevelUp", "LEVEL UP!", "AUFSTIEG!", "レベルアップ！", "升级！" },
+        new[] { "Meta_Rebind_NeedPad", "Please use a <b>Controller</b> to bind this action.", "Bitte belege diese Aktion mit einem <b>Controller</b>.", "この操作は<b>コントローラー</b>で割り当ててください。", "请使用<b>手柄</b>绑定此操作。" },
+        new[] { "Meta_Rebind_NeedKeys", "Please use a <b>Keyboard</b> or <b>Mouse</b> to bind this action.", "Bitte belege diese Aktion mit <b>Tastatur</b> oder <b>Maus</b>.", "この操作は<b>キーボード</b>か<b>マウス</b>で割り当ててください。", "请使用<b>键盘</b>或<b>鼠标</b>绑定此操作。" },
+        new[] { "Meta_Key_Hold", "Hold {0}", "{0} halten", "{0}長押し", "长按{0}" },
+        new[] { "Meta_Key_LMB", "LMB", "Linksklick", "左クリック", "鼠标左键" },
+        new[] { "Meta_Key_RMB", "RMB", "Rechtsklick", "右クリック", "鼠标右键" },
+        new[] { "Meta_Key_MMB", "MMB", "Mittelklick", "中クリック", "鼠标中键" },
+        new[] { "Meta_Key_Space", "Space", "Leertaste", "スペース", "空格" },
+        new[] { "Meta_Key_Shift", "Shift", "Umschalt", "Shift", "Shift" },
+        new[] { "Meta_Key_LShift", "Left Shift", "Umschalt links", "左Shift", "左Shift" },
+        new[] { "Meta_Key_RShift", "Right Shift", "Umschalt rechts", "右Shift", "右Shift" },
+        new[] { "Meta_Key_LCtrl", "Left Control", "Strg links", "左Ctrl", "左Ctrl" },
+        new[] { "Meta_Key_RCtrl", "Right Control", "Strg rechts", "右Ctrl", "右Ctrl" },
+        new[] { "Meta_Key_LAlt", "Left Alt", "Alt links", "左Alt", "左Alt" },
+        new[] { "Meta_Key_RAlt", "Right Alt", "Alt Gr", "右Alt", "右Alt" },
+        new[] { "Meta_Key_Enter", "Enter", "Eingabe", "Enter", "回车" },
+        new[] { "Meta_Key_Backspace", "Backspace", "Rücktaste", "Backspace", "退格" },
+        new[] { "Meta_Key_Delete", "Delete", "Entf", "Delete", "Delete" },
+        new[] { "Meta_Key_Caps", "Caps Lock", "Feststelltaste", "Caps Lock", "Caps Lock" },
+        new[] { "Meta_Key_Up", "Up", "Oben", "上", "上" },
+        new[] { "Meta_Key_Down", "Down", "Unten", "下", "下" },
+        new[] { "Meta_Key_Left", "Left", "Links", "左", "左" },
+        new[] { "Meta_Key_Right", "Right", "Rechts", "右", "右" },
+        new[] { "Meta_Key_UpArrow", "Up Arrow", "Pfeil oben", "上矢印", "上箭头" },
+        new[] { "Meta_Key_DownArrow", "Down Arrow", "Pfeil unten", "下矢印", "下箭头" },
+        new[] { "Meta_Key_LeftArrow", "Left Arrow", "Pfeil links", "左矢印", "左箭头" },
+        new[] { "Meta_Key_RightArrow", "Right Arrow", "Pfeil rechts", "右矢印", "右箭头" },
+        new[] { "Meta_Key_DPad", "D-Pad", "Steuerkreuz", "十字キー", "十字键" },
+        new[] { "Meta_Key_LStick", "Left Stick Press", "L-Stick drücken", "Lスティック押し込み", "按下左摇杆" },
+        new[] { "Meta_Key_RStick", "Right Stick Press", "R-Stick drücken", "Rスティック押し込み", "按下右摇杆" },
+
+        // ---- the Guard gauntlet
+        new[] { "Meta_Gauntlet_Guard", "Guard Gauntlets", "Wehrstulpen", "守りの篭手", "守护护手" },
+        new[] { "Meta_GauntletDesc_Guard", "No roll: hold to block, or parry to stop the world. It spends stamina; a parry gives some back. Attunement: a parry bursts with your other gauntlet's element. Spirit Bow: a parry looses three arrows.", "Kein Rollen: halten zum Blocken oder parieren, und die Welt steht still. Kostet Ausdauer; Parieren gibt etwas zurück. Attunement: Parieren entlädt das Element des anderen Stulpens. Geisterbogen: Parieren löst drei Pfeile.", "回避不可。長押しで防御、弾けば世界が止まる。スタミナを消費し、パリィで一部戻る。Attunement：パリィがもう片方の篭手の属性で弾ける。スピリットボウ：パリィで矢を三本放つ。", "无法翻滚：按住格挡，弹反让世界停止。消耗耐力，弹反可恢复一些。Attunement：弹反会爆发另一只护手的元素。灵魂之弓：弹反射出三支箭。" },
+        new[] { "Meta_Gauntlet_Swift", "Swift Gauntlets", "Flinkstulpen", "疾速の篭手", "迅捷护手" },
+        new[] { "Meta_GauntletDesc_Swift", "This hand throws quick, cheap jabs, as fast twice in a row as by turns, but has no heavy. A quick step for a roll. Never with a Guard gauntlet. With no element, its jabs strengthen your other hand's next elemental hit. Attunement: the first jab after a step hits twice as hard and bursts with your other gauntlet's element.", "Diese Hand schlägt schnelle, sparsame Jabs, zweimal hintereinander so flink wie abwechselnd, aber keinen schweren Schlag. Schneller Schritt statt Rolle. Nie mit der Wehrstulpe. Ohne Element stärken ihre Jabs den nächsten Elementschlag der anderen Hand. Attunement: Der erste Jab nach einem Schritt trifft doppelt und entlädt das Element der anderen Stulpe.", "この手は素早く軽いジャブを放ち、続けて打っても遅くならないが、強攻撃はない。回避はステップ。守りの篭手とは併用不可。属性がなければ、ジャブがもう片方の手の次の属性攻撃を強める。Attunement：ステップ直後のジャブは威力二倍、もう片方の篭手の属性で弾ける。", "此手打出迅捷省力的刺拳，连续出拳也不会变慢，但没有重攻击。以快步代替翻滚。不可与守护护手同用。没有元素时，刺拳会强化另一只手的下一次元素攻击。Attunement：快步后的第一记刺拳伤害翻倍，并爆发另一只护手的元素。" },
+        new[] { "Meta_SwiftGauntlet", "Swift Gauntlet", "Flinkstulpe", "疾速の篭手", "迅捷护手" },
+        new[] { "Meta_Swift_Note", "Quick jabs, this hand only", "Schnelle Jabs, nur diese Hand", "この手だけ素早いジャブ", "仅此手：迅捷刺拳" },
+        new[] { "Meta_Swift_Jab", "Left jab", "Linker Jab", "左ジャブ", "左刺拳" },
+        new[] { "Meta_Swift_Cross", "Right jab", "Rechter Jab", "右ジャブ", "右刺拳" },
+        new[] { "Meta_Swift_PunchL", "Left punch (hold: heavy)", "Links schlagen (halten: schwer)", "左の拳（長押し：強攻撃）", "左拳（长按：重击）" },
+        new[] { "Meta_Swift_PunchR", "Right punch (hold: heavy)", "Rechts schlagen (halten: schwer)", "右の拳（長押し：強攻撃）", "右拳（长按：重击）" },
+        new[] { "Meta_Res_Fire", "Resonance: burns stack to 3", "Resonanz: Brand bis zu 3-fach", "共鳴：燃焼が3回まで重なる", "共鸣：燃烧可叠加3层" },
+        new[] { "Meta_Res_Ice", "Resonance: 7 frost freezes", "Resonanz: 7 Frost frieren ein", "共鳴：霜7つで凍結", "共鸣：7层冰霜即冻结" },
+        new[] { "Meta_Res_Lightning", "Resonance: one more leap", "Resonanz: ein Sprung mehr", "共鳴：跳躍が1回増える", "共鸣：多跳跃一次" },
+        new[] { "Meta_Res_Wind", "Resonance: quicker light punches", "Resonanz: schnellere leichte Schläge", "共鳴：軽い拳が速くなる", "共鸣：轻拳更快" },
+        new[] { "Meta_Res_Earth", "Resonance: charging can't be broken", "Resonanz: Aufladen ist unaufhaltsam", "共鳴：溜めが崩されない", "共鸣：蓄力不会被打断" },
+        new[] { "Meta_NoPair", "Not with the {0}", "Nicht mit: {0}", "{0}とは併用不可", "无法与{0}同时装备" },
+        new[] { "Meta_Pouch", "Pouch", "Beutel", "小袋", "宝石袋" },
+        new[] { "Meta_pouch_Name", "Gem Pouch", "Edelsteinbeutel", "宝石の小袋", "宝石袋" },
+        new[] { "Meta_pouch_Desc", "Room to set one more gem aside.", "Platz, um einen weiteren Edelstein zurückzulegen.", "宝石をもう一つ取り置ける。", "能多存放一颗宝石。" },
+        new[] { "Meta_Fx_GemPouch", "+{0} pouch slot", "+{0} Beutelplatz", "小袋の枠 +{0}", "宝石袋栏位 +{0}" },
+        new[] { "Meta_Twin_Hint", "Both at once: Twin Strike, sets off the elements", "Beide zugleich: Doppelschlag, entfesselt die Elemente", "同時押し：双撃、たまった属性を解き放つ", "同时按：双拳重击，引爆积蓄的元素" },
+        new[] { "Meta_Swift_Step", "Tap for a quick step", "Tippen: schneller Schritt", "短く押してステップ", "轻按快步" },
+        new[] { "Meta_IceGauntlet", "Ice Gauntlet", "Eisstulpe", "氷の篭手", "冰霜护手" },
+        new[] { "Meta_GuardGauntlet", "Guard Gauntlet", "Wehrstulpe", "守りの篭手", "守护护手" },
+        new[] { "Meta_Guard_Note", "Blocks and parries, no roll", "Blockt und pariert, kein Rollen", "防御とパリィ、回避不可", "格挡与弹反，无法翻滚" },
+        new[] { "Meta_Guard_Block", "Hold to block", "Halten: blocken", "長押しで防御", "按住格挡" },
+        new[] { "Meta_Guard_Parry", "Press as a hit lands to parry", "Im Moment des Treffers: parieren", "攻撃が当たる瞬間に押すとパリィ", "在攻击命中的瞬间按下弹反" },
+        new[] { "Meta_Credits_Assets", "Assets", "Assets", "使用アセット", "使用素材" },
+        new[] { "Meta_Parry", "Parry!", "Pariert!", "パリィ！", "弹反！" },
+
+        // ---- the title screen (its Settings and Quit are the pause menu's)
+        new[] { "Meta_Title_Continue", "CONTINUE", "FORTSETZEN", "つづきから", "继续游戏" },
+        new[] { "Meta_Title_NewGame", "NEW GAME", "NEUES SPIEL", "はじめから", "新游戏" },
+        new[] { "Meta_Title_Tutorial", "TUTORIAL", "TUTORIAL", "チュートリアル", "教程" },
+        new[] { "Meta_Title_Opening", "PROLOGUE  ·  THE PIT", "PROLOG  ·  DIE GRUBE", "序章  ·  奈落", "序章  ·  深坑" },
+        new[] { "Meta_NewGame_Title", "Begin a new game?", "Ein neues Spiel beginnen?", "はじめから始める？", "开始新游戏？" },
+        new[] { "Meta_NewGame_Body", "Everything is erased: Soul Ink, the Codex, accessories, the Compendium and any run in progress.", "Alles wird gelöscht: Seelentinte, Kodex, Schmuck, Kompendium und jeder laufende Lauf.", "すべて消えます。ソウルインク、写本、装飾品、大全、途中の探索も。", "一切都将清除：魂墨、典籍、饰品、大全以及进行中的征程。" },
+        new[] { "Meta_NewGame_Yes", "Erase all", "Löschen", "消して始める", "清除并开始" },
+        new[] { "Meta_NewGame_No", "Keep it", "Behalten", "やめておく", "保留" },
 
         // ---- giving up a run (the pause menu's Restart)
         new[] { "Meta_GiveUp_Title", "Give up this run?", "Diesen Lauf aufgeben?", "この探索を諦める？", "放弃本次征程？" },

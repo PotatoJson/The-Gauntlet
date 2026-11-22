@@ -188,6 +188,11 @@ MonoBehaviour:
   JumpAttack: {fileID: 11400000, guid: 59a4472fb937f54408511cec2e9ceb40, type: 2}
   RunningLightAttack: {fileID: 11400000, guid: 74723694e66882a418df2fe76906c0da, type: 2}
   RunningHeavyAttack: {fileID: 11400000, guid: 6f01a5b79fc084747b9f0a889d7dc51e, type: 2}
+  SwiftJab: {fileID: 11400000, guid: d53e89c87f8cb5641b71211af567c2d3, type: 2}
+  JumpAttackLeft: {fileID: 11400000, guid: 670f96bb0e659e84394cd49dc7f334c4, type: 2}
+  RunningLightRight: {fileID: 11400000, guid: 58424fd27df1ced48acc632facbedad2, type: 2}
+  RunningHeavyRight: {fileID: 11400000, guid: 4f02301d05ae222449a0d206ba920ac6, type: 2}
+  TwinStrike: {fileID: 11400000, guid: e958b15289664cd4bbca30ac83c891e5, type: 2}
   _leftHitbox: {fileID: 6711534601265782201}
   _rightHitbox: {fileID: 235802254161317062}
   _pullBackSpeed: 0.12
@@ -237,7 +242,6 @@ MonoBehaviour:
   maxHealth: 100
   healthRecoveryRate: 1
   healthRecoveryDelay: 5
-  isBlocking: 0
   invincibilityDuration: 0.5
   _maxPoise: 100
   CurrentPoise: 0
@@ -255,6 +259,8 @@ MonoBehaviour:
   damageRumbleDuration: 0.25
   LastCheckPoint: {fileID: 0}
   PlayerSpawn: {fileID: 0}
+  knockdownSlowMotion: 0.3
+  knockdownSlowSeconds: 1.1
 --- !u!114 &13187733473135032
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -317,6 +323,7 @@ MonoBehaviour:
   DefaultSecondary: {fileID: 11400000, guid: 960120bce33a6674ebabbd798d2ec07a, type: 2}
   retaliationTotal: 0
   executionerTotal: 0
+  manaOnKillTotal: 0
 --- !u!114 &1328476746531781019
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -354,6 +361,9 @@ MonoBehaviour:
   teleportEffectPrefab: {fileID: 7761031033666763820, guid: d7a8b426b640af241943f5b610be1c50, type: 3}
   effectDuration: 1
   spawnOffset: {x: 0, y: 0, z: 0}
+  useCameraIntro: 1
+  introPitch: 8
+  orbitDuration: 1.4
   useRevealEffect: 1
   revealShader: {fileID: 4800000, guid: 7f220144c4e227247a7db7f9e1b0c703, type: 3}
 --- !u!114 &5759774807375061343

@@ -248,6 +248,9 @@ public class RewardMenuManager : MonoBehaviour
                 GameObject randomGem = allGemPrefabs[Random.Range(0, allGemPrefabs.Count)];
                 if (!chosenGems.Contains(randomGem)) chosenGems.Add(randomGem);
             }
+
+            GameObject infusion = InfusionGems.Roll(InfusionGems.RewardChance);
+            if (infusion != null && chosenGems.Count > 0) chosenGems[chosenGems.Count - 1] = infusion;
         }
 
         List<Button> spawnedButtons = new List<Button>();
@@ -332,6 +335,7 @@ public class RewardMenuManager : MonoBehaviour
         {
             AddBlocker(blockers, InventoryManager.Instance.primaryGauntlet.GetComponent<RectTransform>(), spawnAreaCanvas);
             AddBlocker(blockers, InventoryManager.Instance.secondaryGauntlet.GetComponent<RectTransform>(), spawnAreaCanvas);
+            AddBlocker(blockers, InventoryManager.Instance.PouchRect, spawnAreaCanvas);
         }
 
         // Banner sits across the top, so everything above its lower edge is off limits (also covers Return/Swap).
@@ -567,7 +571,9 @@ public class RewardMenuManager : MonoBehaviour
 
         _isWarningActive = true;
         FMODUnity.RuntimeManager.PlayOneShot("event:/UI/UI_Error");
+        ConfirmDialog.Dress(warningPanel);
         warningPanel.SetActive(true);
+        warningPanel.transform.SetAsLastSibling();
 
         if (warningBodyText != null)
         {

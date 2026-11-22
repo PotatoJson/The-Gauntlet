@@ -93,6 +93,7 @@ public Transform primaryGauntlet;
     private void Awake()
     {
         BuildGauntletSwitcher();
+        BuildGemCard();
 
         if (warningPanel != null) warningPanel.SetActive(false);
         HideSwapBarInstant();
@@ -178,6 +179,7 @@ public Transform primaryGauntlet;
     private void LoadEquipmentFromBackpack()
     {
         PersistentEquipment pack = PersistentEquipment.Instance;
+        RestorePouch(pack);
 
         // 1. Restore Primary Gauntlet
         if (pack.primaryGauntletPrefab != null && primaryGauntlet != null)
@@ -206,7 +208,8 @@ public Transform primaryGauntlet;
                     {
                         skillGemScript.parentAfterDrag = pm.SkillSlot.transform;
                         skillGemScript.Tier = pack.primarySkillGemTier;
-                        skillSlotManager.SlotSkillGem(skillGemScript);
+                        if (skillGemScript.LinkedGemData is SkillGemData) skillSlotManager.SlotSkillGem(skillGemScript);
+                        else EvictGemToBoard(skillGemScript); // saved when this kind was a skill gem
                     }
                 }
             }
@@ -239,7 +242,8 @@ public Transform primaryGauntlet;
                     {
                         skillGemScript.parentAfterDrag = sm.SkillSlot.transform;
                         skillGemScript.Tier = pack.secondarySkillGemTier;
-                        skillSlotManager.SlotSkillGem(skillGemScript);
+                        if (skillGemScript.LinkedGemData is SkillGemData) skillSlotManager.SlotSkillGem(skillGemScript);
+                        else EvictGemToBoard(skillGemScript); // saved when this kind was a skill gem
                     }
                 }
             }
@@ -686,7 +690,9 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
         }
 
         _isWarningActive = true;
+        ConfirmDialog.Dress(warningPanel);
         warningPanel.SetActive(true);
+        warningPanel.transform.SetAsLastSibling();
 
         if (warningBodyText != null)
         {
@@ -893,6 +899,12 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
             if (sel != null) allPotentialSlots.Add(sel);
         }
 
+        foreach (GemPouchSlot slot in _pouchSlots)
+        {
+            Selectable held = slot.Gem != null ? slot.Gem.GetComponent<Selectable>() : null;
+            if (held != null) allPotentialSlots.Add(held);
+        }
+
         // 3. Filter for interactable selectables
         foreach (Selectable sel in allPotentialSlots)
         {
@@ -1009,15 +1021,16 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
         }
 
         // Check Primary First
+        // (an empty hand, unless the other wears what can't be worn with it: then that's the one that goes)
         if (primaryGauntlet.childCount == 0)
         {
-            ForceReplaceGauntlet(true, gauntletPrefab, rarity);
+            ForceReplaceGauntlet(!Clash(gauntletPrefab, activeSecondaryPrefab), gauntletPrefab, rarity);
             return true;
         }
         // Check Secondary Next
         else if (secondaryGauntlet.childCount == 0)
         {
-            ForceReplaceGauntlet(false, gauntletPrefab, rarity);
+            ForceReplaceGauntlet(Clash(gauntletPrefab, activePrimaryPrefab), gauntletPrefab, rarity);
             return true;
         }
 
@@ -1032,6 +1045,7 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
         _pendingGauntletPrefab = prefab;
         _pendingGauntletRarity = rarity;
         _isReplaceUIPending = true;
+        if (!CanReplace(_isDisplayingPrimary) && CanReplace(!_isDisplayingPrimary)) ShowGauntlet(!_isDisplayingPrimary); // to the hand it can take
 
         if (replaceGauntletPanel != null)
         {
@@ -1092,7 +1106,9 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
     private void ShowDiscardGauntletWarning()
     {
         _isWarningActive = true;
+        ConfirmDialog.Dress(warningPanel);
         warningPanel.SetActive(true);
+        warningPanel.transform.SetAsLastSibling();
 
         if (warningBodyText != null)
         {
@@ -1148,12 +1164,19 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
         {
             string hand = SwitcherWord(_isDisplayingPrimary ? primaryKey : secondaryKey, _isDisplayingPrimary ? "Primary" : "Secondary");
             label.text = string.Format(Loc("Gauntlet Replace Format", "Replace {0}"), hand);
+            if (_isReplaceUIPending)
+            {
+                bool can = CanReplace(_isDisplayingPrimary);
+                replaceGauntletBtn.interactable = can;
+                if (!can) label.text = MetaUi.L("Meta_NoPair", GauntletLabel(DataOf(_isDisplayingPrimary ? activeSecondaryPrefab : activePrimaryPrefab)));
+            }
         }
     }
 
     private void ConfirmReplace(bool isPrimary)
     {
         if (!_isReplaceUIPending || _pendingGauntletPrefab == null) return; // already confirmed; the bar is still sliding away
+        if (!CanReplace(isPrimary)) return;
         HideSwapBar();
         _isReplaceUIPending = false;
         PlaceDescriptionCard();
@@ -1291,9 +1314,10 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
             bool hasRoom = nextSlot < gm.fingerSlots.Count && nextSlot < gm.currentActiveSlots &&
                            gm.fingerSlots[nextSlot] != null;
 
-            if (!hasRoom)
+            if (!hasRoom || !gm.Accepts(gem, gm.fingerSlots[nextSlot].transform))
             {
-                // The new gauntlet has fewer sockets than the old one, so this gem cannot come with.
+                // The new gauntlet has fewer sockets than the old one (or it's an infusion, and this is no gauntlet for
+                // one), so this gem cannot come with.
                 EvictGemToBoard(gem);
                 continue;
             }
@@ -1319,6 +1343,7 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
     private void EvictGemToBoard(DraggableGem gem)
     {
         if (gem == null) return;
+        if (TryStash(gem)) return; // room in the pouch: nothing's lost
 
         GameObject container = GameObject.Find("Reward_Gem_Container");
         if (container == null)
@@ -1412,51 +1437,26 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
     // Normally the gem card sits in the bottom-right corner. While a new gauntlet is waiting for the player to
     // choose, that corner holds the Replace/Discard buttons and the card ended up underneath them, so for that
     // moment it moves to the empty strip on the left of the gauntlet.
-    private bool _cardPositionSaved;
-    private Vector2 _cardAnchorMin, _cardAnchorMax, _cardOffsetMin, _cardOffsetMax, _cardPivot;
 
     private void PlaceDescriptionCard()
     {
         if (descriptionBoxAnchor == null) return;
 
         var card = (RectTransform)descriptionBoxAnchor.transform;
-        if (!_cardPositionSaved)
-        {
-            _cardPositionSaved = true;
-            _cardAnchorMin = card.anchorMin;
-            _cardAnchorMax = card.anchorMax;
-            _cardOffsetMin = card.offsetMin;
-            _cardOffsetMax = card.offsetMax;
-            _cardPivot = card.pivot;
-        }
+        Rect screen = ((RectTransform)transform).rect;
+        bool rewardBoard = !_isReplaceUIPending && RewardMenuManager.Instance != null && RewardMenuManager.Instance.IsRewardModeActive();
 
-        bool rewardBoard = RewardMenuManager.Instance != null && RewardMenuManager.Instance.IsRewardModeActive();
-        if (_isReplaceUIPending || !rewardBoard) // the reward board needs its corner back
-        {
-            Vector2 size = new Vector2(_cardAnchorMax.x - _cardAnchorMin.x, _cardAnchorMax.y - _cardAnchorMin.y);
-            Rect screen = ((RectTransform)transform).rect;
-            float width = screen.width * size.x + (_cardOffsetMax.x - _cardOffsetMin.x);
-            float height = screen.height * size.y + (_cardOffsetMax.y - _cardOffsetMin.y);
-
-            card.anchorMin = card.anchorMax = card.pivot = new Vector2(0.5f, 0.5f);
-            card.sizeDelta = new Vector2(width, height);
-
-            // The lower-left corner is the free space beside the diagonal hand. During a swap the bar takes the
-            // bottom of the screen, so the card shrinks and sits just above it.
-            float scale = _isReplaceUIPending ? 0.8f : 1f;
-            float bottom = _isReplaceUIPending ? -298f : screen.yMin + 12f;
-            card.localScale = new Vector3(scale, scale, 1f);
-            card.anchoredPosition = new Vector2(screen.xMin + width * scale * 0.5f + 8f, bottom + height * scale * 0.5f);
-        }
-        else
-        {
-            card.localScale = Vector3.one;
-            card.anchorMin = _cardAnchorMin;
-            card.anchorMax = _cardAnchorMax;
-            card.pivot = _cardPivot;
-            card.offsetMin = _cardOffsetMin;
-            card.offsetMax = _cardOffsetMax;
-        }
+        card.anchorMin = card.anchorMax = card.pivot = new Vector2(0.5f, 0.5f);
+        card.sizeDelta = rewardBoard ? new Vector2(540f, 312f) : new Vector2(300f, 540f);
+        // Over the reward board: the right-hand corner, under the pouch, running off the board's edge. Otherwise standing
+        // up the left side, clear of the diagonal hand's fingers; during a swap the bar takes the bottom of the screen, so
+        // it shrinks and sits just above that.
+        float scale = _isReplaceUIPending ? 0.85f : 1f;
+        float bottom = _isReplaceUIPending ? -298f : screen.yMin + 8f;
+        float x = rewardBoard ? screen.xMax + 176f - card.sizeDelta.x * 0.5f : screen.xMin + card.sizeDelta.x * scale * 0.5f + 8f;
+        card.localScale = new Vector3(scale, scale, 1f);
+        card.anchoredPosition = new Vector2(x, bottom + card.sizeDelta.y * scale * 0.5f);
+        LayOutGemCard();
     }
 
     public void RefreshDescriptionPanel()
@@ -1477,14 +1477,17 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
             detailNameText.text = targetGem.gemName.GetLocalizedString();
             if (detailTierText != null)
             {
-                detailTierText.text = GemTierInfo.Label(targetGem.Tier);
-                detailTierText.color = GemTierInfo.TierColor(targetGem.Tier);
+                string kind = targetGem.LinkedGemData != null
+                    ? MetaUi.L(targetGem.LinkedGemData.gemType == GemType.Skill ? "Meta_Comp_SkillGem" : "Meta_Comp_StatGem") : "";
+                detailTierText.text = GemTierInfo.Label(targetGem.Tier) + "   <color=#8E7464>" + kind + "</color>";
+                detailTierText.color = GemTierInfo.TierGlow(targetGem.Tier);
             }
             detailDescriptionText.text = targetGem.gemDescription.GetLocalizedString();
             if (detailIcon != null)
             {
                 detailIcon.sprite = targetGem.gemIcon;
                 detailIcon.color = Color.white;
+                detailIcon.preserveAspect = true;
             }
         }
         else

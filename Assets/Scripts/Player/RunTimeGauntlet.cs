@@ -11,6 +11,28 @@ public class RunTimeGauntlet
     public SkillGemData ActiveSkillGem;
     public int ActiveSkillTier = 1; // the skill gem's tier; scales skill damage
 
+    /// <summary>The element it strikes with: an infusion gem's, or its own.</summary>
+    public ElementType Element
+    {
+        get
+        {
+            int i = InfusionSlot;
+            return i >= 0 ? SocketedStatGems[i].Infusion : BaseGauntlet != null ? BaseGauntlet.Element : ElementType.Physical;
+        }
+    }
+
+    /// <summary>The tier of the infusion gem in it, or 0 for none.</summary>
+    public int InfusionTier
+    {
+        get
+        {
+            int i = InfusionSlot;
+            return i >= 0 ? Mathf.Max(1, SocketedGemTiers[i]) : 0;
+        }
+    }
+
+    private int InfusionSlot => System.Array.FindIndex(SocketedStatGems, gem => gem != null && gem.IsInfusion);
+
     public RunTimeGauntlet(GauntletData gauntletData, EquipSlot initialSlot)
     {
         BaseGauntlet = gauntletData;

@@ -260,6 +260,7 @@ public class GauntletChoiceUI : MonoBehaviour
         Debug.Log("Warning Test");
         _isWarningActive = true;
         SetChoicesInteractable(false);
+        ConfirmDialog.Dress(WarningPanel);
         if (WarningPanel != null) WarningPanel.SetActive(true);
 
         if (WarningConfirmBtn != null)
@@ -317,9 +318,9 @@ public class GauntletChoiceUI : MonoBehaviour
         if (prefab == null) return null;
 
         GauntletManager gmInfo = prefab.GetComponent<GauntletManager>();
-        string localizedName = (gmInfo != null && gmInfo.LinkedGauntletData != null) ? gmInfo.LinkedGauntletData.Name : prefab.name;
+        string localizedName = (gmInfo != null && gmInfo.LinkedGauntletData != null) ? InventoryManager.GauntletLabel(gmInfo.LinkedGauntletData) : prefab.name;
 
-        nameTxt.text = $"{localizedName}\n<size=70%>{rarity}</size>" + ReactionPreview(gmInfo != null ? gmInfo.LinkedGauntletData : null);
+        nameTxt.text = $"{localizedName}\n<size=70%>{InventoryManager.RarityLabel(rarity)}</size>" + StyleNote(gmInfo != null ? gmInfo.LinkedGauntletData : null) + ReactionPreview(gmInfo != null ? gmInfo.LinkedGauntletData : null);
 
         int rarityBonus = (int)rarity;
         int pSlots = 3 + rarityBonus;
@@ -355,6 +356,19 @@ public class GauntletChoiceUI : MonoBehaviour
         return visualGauntlet;
     }
 
+    // The Guard and Swift gauntlets play differently enough to say so before one's picked: no roll, no heavy attack.
+    private static string StyleNote(GauntletData offered)
+    {
+        if (offered == null || offered.Style == GauntletStyle.Normal) return "";
+        string words = MetaUi.L("Meta_" + offered.Style + "_Note");
+        // ...and the one it can't be worn with, if that's on.
+        PlayerStatsManager stats = FindFirstObjectByType<PlayerStatsManager>();
+        GauntletStyle other = offered.Style == GauntletStyle.Guard ? GauntletStyle.Swift : GauntletStyle.Guard;
+        RunTimeGauntlet worn = stats != null ? stats.WornStyle(other) : null;
+        if (worn != null) words = MetaUi.L("Meta_NoPair", InventoryManager.GauntletLabel(worn.BaseGauntlet));
+        return $"\n<size=62%><b><color=#{(offered.Style == GauntletStyle.Guard ? "4A2A86" : "8A1230")}>{words}</color></b></size>";
+    }
+
     // What this gauntlet would make with each one being worn ("Shatter with your Fire Gauntlet"), in the reaction's
     // colour, so picking a gauntlet is picking a reaction. Nothing for no reaction (same element, the plain gauntlet).
     private static string ReactionPreview(GauntletData offered)
@@ -365,17 +379,25 @@ public class GauntletChoiceUI : MonoBehaviour
 
         string lines = "";
         var shown = new System.Collections.Generic.HashSet<ElementReaction>();
+        bool resonates = false;
         foreach (RunTimeGauntlet worn in new[] { stats.PrimaryGauntlet, stats.SecondaryGauntlet })
         {
             if (worn == null || worn.BaseGauntlet == null) continue;
-            ElementReaction reaction = ElementReactions.Between(offered.Element, worn.BaseGauntlet.Element);
+            if (offered.Element != ElementType.Physical && offered.Element == worn.Element && !resonates)
+            {
+                // Two of one element: no reaction, but they resonate.
+                resonates = true;
+                Color shade = Color.Lerp(PlayerBow.Colour(offered.Element), Color.black, 0.55f);
+                lines += $"\n<size=62%><b><color=#{ColorUtility.ToHtmlStringRGB(shade)}>{MetaUi.L("Meta_Res_" + offered.Element)}</color></b></size>";
+            }
+            ElementReaction reaction = ElementReactions.Between(offered.Element, worn.Element);
             if (reaction == ElementReaction.None || !shown.Add(reaction)) continue;
 
             // A deep shade of the reaction's colour: the bright one vanishes on the card's pale paper.
-            Color deep = Color.Lerp(ElementReactions.ColourOf(reaction, offered.Element, worn.BaseGauntlet.Element), Color.black, 0.45f);
+            Color deep = Color.Lerp(ElementReactions.ColourOf(reaction, offered.Element, worn.Element), Color.black, 0.45f);
             string colour = ColorUtility.ToHtmlStringRGB(deep);
             string words = new LocalizedString("UIStrings", "React_With").GetLocalizedString(
-                ElementReactions.Name(reaction).TrimEnd('!', '！'), worn.BaseGauntlet.Name);
+                ElementReactions.Name(reaction).TrimEnd('!', '！'), InventoryManager.GauntletLabel(worn.BaseGauntlet));
             lines += $"\n<size=62%><b><color=#{colour}>{words}</color></b></size>";
         }
         return lines;

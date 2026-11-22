@@ -45,6 +45,9 @@ public static class MetaProgress
         public List<string> seenGems = new List<string>(), seenGauntlets = new List<string>(), seenFoes = new List<string>();
         public List<string> fresh = new List<string>();
         public List<Entry> kills = new List<Entry>();
+        // Where the player is in the opening: New Game was pressed, and the things that only happen once.
+        public bool begun;
+        public List<string> flags = new List<string>();
     }
 
     private static Data _data;
@@ -77,6 +80,54 @@ public static class MetaProgress
         if (_data == null) return;
         try { File.WriteAllText(FilePath, JsonUtility.ToJson(_data, true)); }
         catch (Exception e) { Debug.LogWarning("[Meta] Couldn't write meta.json: " + e.Message); }
+    }
+
+    // ---------------- The story so far (what the title screen's Continue and New Game go by)
+    /// <summary>A once-only thing that has happened: the tutorial done, a hub NPC met.</summary>
+    // Saves from before these were kept here had them in PlayerPrefs; those still count until a New Game.
+    public static bool Flag(string id) => D.flags.Contains(id) || (!D.begun && PlayerPrefs.GetInt(id, 0) == 1);
+
+    public static void SetFlag(string id)
+    {
+        if (D.flags.Contains(id)) return;
+        D.flags.Add(id);
+        Save();
+    }
+
+    /// <summary>The opening is behind the player: Continue goes to the Library, with no prologue and no tutorial.</summary>
+    public static bool LibraryReached => Flag("Library") || Flag("TutorialDone") || D.runs > 0 || D.pages.Count > 0 || D.owned.Count > 0;
+
+    /// <summary>There is a game to go back to (and one New Game would erase).</summary>
+    public static bool HasGame => D.begun || LibraryReached || D.lifetimeInk > 0;
+
+    /// <summary>
+    /// A true new game: everything kept between runs, and the run's checkpoint, go. They are copied to a dated folder
+    /// in Backups first, and if that can't be done nothing is erased (returns false).
+    /// </summary>
+    public static bool NewGame()
+    {
+        try
+        {
+            Save(); // what's in memory but not written yet belongs in the backup
+            string dir = Path.Combine(Application.persistentDataPath, "Backups", DateTime.Now.ToString("yyyy-MM-dd_HHmmss"));
+            foreach (string file in new[] { FilePath, SaveSystem.SavePath })
+            {
+                if (!File.Exists(file)) continue;
+                Directory.CreateDirectory(dir);
+                File.Copy(file, Path.Combine(dir, Path.GetFileName(file)), true);
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("[Meta] Couldn't back up the old game, so nothing was erased: " + e);
+            return false;
+        }
+
+        _data = new Data { begun = true };
+        Save();
+        InkChanged?.Invoke(0);
+        Changed?.Invoke();
+        return true;
     }
 
     // ---------------- Soul Ink

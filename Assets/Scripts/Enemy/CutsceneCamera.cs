@@ -7,7 +7,11 @@ using UnityEngine.UI;
 /// A short cutscene in the middle of a fight (Brutus's enrage): takes the camera and the player's input, draws the
 /// black bars, and gives both back at the end. The boss's own coroutine moves the camera with <see cref="Shot"/>.
 /// Unlike a boss intro it doesn't move the player or skip; it lasts a few seconds.
+///
+/// Or the camera alone (<see cref="BeginView"/>), for a moment someone else already has the player (a boss's grab): no
+/// bars, and nothing of the player's touched.
 /// </summary>
+[DefaultExecutionOrder(1000)] // after PlayerMovement has moved the player's camera
 public class CutsceneCamera : MonoBehaviour
 {
     private const float BarHeight = 0.12f;
@@ -31,6 +35,16 @@ public class CutsceneCamera : MonoBehaviour
         return cut;
     }
 
+    public static CutsceneCamera BeginView()
+    {
+        CutsceneCamera cut = new GameObject("CutsceneCamera").AddComponent<CutsceneCamera>();
+        cut._viewOnly = true;
+        cut.TakeCamera();
+        return cut;
+    }
+
+    private bool _viewOnly;
+
     private void Take()
     {
         if (GameplayInputGate.Instance != null) GameplayInputGate.Instance.SuspendWhileRunning(this);
@@ -45,16 +59,21 @@ public class CutsceneCamera : MonoBehaviour
             if (_playerState != null) _playerState.SetPlayerState(PlayerState.Staggered);
         }
 
-        _camera = Camera.main.transform;
-        _cameraLocalPosition = _camera.localPosition;
-        _cameraLocalRotation = _camera.localRotation;
-        Position = _camera.position;
-        Look = _camera.position + _camera.forward * 10f;
+        TakeCamera();
 
         if (DeathScreenShatter.Instance != null) _hud = DeathScreenShatter.Instance.mainHUD;
         if (_hud != null) _hud.SetActive(false);
         BuildBars();
         StartCoroutine(Bars(0f, 1f, 0.35f));
+    }
+
+    private void TakeCamera()
+    {
+        _camera = Camera.main.transform;
+        _cameraLocalPosition = _camera.localPosition;
+        _cameraLocalRotation = _camera.localRotation;
+        Position = _camera.position;
+        Look = _camera.position + _camera.forward * 10f;
     }
 
     /// <summary>A camera move from one framing to another, in real time.</summary>
@@ -85,6 +104,11 @@ public class CutsceneCamera : MonoBehaviour
         {
             _camera.localPosition = _cameraLocalPosition;
             _camera.localRotation = _cameraLocalRotation;
+        }
+        if (_viewOnly)
+        {
+            Destroy(gameObject);
+            return;
         }
         if (_movement != null)
         {

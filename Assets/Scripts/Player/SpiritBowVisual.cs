@@ -159,9 +159,9 @@ public class SpiritBowVisual : MonoBehaviour
         // straight; just let go, it quivers back to straight.
         Vector3 rest = (topTip + bottomTip) * 0.5f;
         Vector3 held = fingers != null ? fingers.position : rest;
-        _held = Mathf.MoveTowards(_held, _draw > 0f ? 1f : 0f, Time.deltaTime * 12f);
+        _held = Mathf.MoveTowards(_held, _draw > 0f ? 1f : 0f, PlayerClock.deltaTime * 12f);
         if (_held > 0f) _twang = (held - rest) * _held;
-        _twangAge += Time.deltaTime;
+        _twangAge += PlayerClock.deltaTime;
         Vector3 quiver = _twang * (Mathf.Cos(_twangAge * 70f) * Mathf.Exp(-_twangAge * 14f));
         Vector3 nock = _held > 0f ? Vector3.Lerp(rest, held, _held * _shown * _raised) : rest + quiver * _shown;
         _string.positionCount = 3;
@@ -178,7 +178,7 @@ public class SpiritBowVisual : MonoBehaviour
         // A quick shot from the carry leaves from where the bow is going (chest height), not from his hip.
         Vector3 raisedTip = _player.position + Vector3.up * 1.35f + forward * 0.3f + _aim * ArrowReach;
         Nock = Vector3.Lerp(raisedTip, tip, _raised);
-        _arrowShown = Mathf.MoveTowards(_arrowShown, _draw > 0f ? 1f : 0f, Time.deltaTime * 10f);
+        _arrowShown = Mathf.MoveTowards(_arrowShown, _draw > 0f ? 1f : 0f, PlayerClock.deltaTime * 10f);
         _arrow.enabled = _arrowShown > 0.01f;
         if (_arrow.enabled)
         {
@@ -186,7 +186,7 @@ public class SpiritBowVisual : MonoBehaviour
             _arrow.SetPosition(0, nock);
             _arrow.SetPosition(1, tip);
             bool full = _draw >= 0.99f;
-            float pulse = full ? 0.8f + 0.2f * Mathf.Sin(Time.time * 18f) : 1f;
+            float pulse = full ? 0.8f + 0.2f * Mathf.Sin(PlayerClock.time * 18f) : 1f;
             Color c = Color.Lerp(_arrowColour, Color.white, 0.25f + 0.35f * _draw) * (1f + 1.2f * _draw) * pulse;
             c.a = _arrowShown * Mathf.Lerp(0.35f, 1f, _draw) * _shown;
             _arrow.material.color = c;
@@ -220,7 +220,7 @@ public class SpiritBowVisual : MonoBehaviour
         if (!drawing) { _wasFull = false; _ringTimer = 0f; return; }
 
         // A ring every so often, closing onto the line of the shot, quicker as the draw builds.
-        _ringTimer -= Time.deltaTime;
+        _ringTimer -= PlayerClock.deltaTime;
         if (_ringTimer <= 0f)
         {
             _ringTimer = Mathf.Lerp(0.4f, 0.14f, _draw);

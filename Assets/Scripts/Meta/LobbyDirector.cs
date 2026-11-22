@@ -12,6 +12,7 @@ public class LobbyDirector : MonoBehaviour
     private void Start()
     {
         Time.timeScale = 1f;
+        MetaProgress.SetFlag("Library"); // from now on Continue leads straight back here
         if (RunTracker.Instance != null && RunTracker.Instance.Active) MetaFlow.RunLost(); // walked out of a run (menu → Library)
         MetaFlow.WipeRun();
         StartCoroutine(Arrive());

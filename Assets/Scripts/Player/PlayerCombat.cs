@@ -17,6 +17,12 @@ public class PlayerCombat : MonoBehaviour
     public AttackNode JumpAttack;
     public AttackNode RunningLightAttack;
     public AttackNode RunningHeavyAttack;
+    [Tooltip("A Swift gauntlet's light attack: the left jab. Its next heavy is the right cross, the right hand's")]
+    public AttackNode SwiftJab;
+    [Tooltip("The other hand's of the jump attack (the right's) and the running attacks (the left's)")]
+    public AttackNode JumpAttackLeft, RunningLightRight, RunningHeavyRight;
+    [Tooltip("Both buttons together")]
+    public AttackNode TwinStrike;
 
     [Header("References")]
     private PlayerManager _stateManager;
@@ -26,6 +32,8 @@ public class PlayerCombat : MonoBehaviour
     private PlayerStamina _staminaScript;
     private PlayerMana _manaScript;
     private PlayerHealth _healthScript;
+    private PlayerMovement _movement;
+    private const float AttunedStepSeconds = 1f;
 
     [Header("Physical Hitboxes")]
     [SerializeField] private HitboxController _leftHitbox;
@@ -49,7 +57,7 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float _normHeavyWindUp;
     public float MaxChargeDuration;
     private float _chargeTimer = 0f;
-    
+
     [Header("Input Buffer Things")]
     public float BufferDuration;
     private CombatInput _currentBuffer = CombatInput.None;
@@ -73,7 +81,7 @@ public class PlayerCombat : MonoBehaviour
     public float LeftSkillTimer => _leftSkillCooldownTimer;
     public float RightSkillTimer => _rightSkillCooldownTimer;
 
-    public float LeftMaxCooldown => 5.0f; 
+    public float LeftMaxCooldown => 5.0f;
     public float RightMaxCooldown => 5.0f;
 
     private InputAction _leftSkillAction;
@@ -81,6 +89,7 @@ public class PlayerCombat : MonoBehaviour
 
     private RunTimeGauntlet _currentlyCastingGauntlet;
     private Transform _currentSpawnPoint;
+    private bool _castingRight;
 
     [Header("Input Setup")]
     [SerializeField] private InputActionAsset inputAsset;
@@ -105,17 +114,18 @@ public class PlayerCombat : MonoBehaviour
         _staminaScript = GetComponent<PlayerStamina>();
         _manaScript = GetComponent<PlayerMana>();
         _healthScript = GetComponent<PlayerHealth>();
+        _movement = GetComponent<PlayerMovement>();
 
         _playerMap = inputAsset.FindActionMap("Player");
         _lightAttackAction = _playerMap.FindAction("LightAttack");
         _heavyAttackAction = _playerMap.FindAction("HeavyAttack");
         _healAction = _playerMap.FindAction("Heal");
-        
-        _leftSkillAction = _playerMap.FindAction("LeftSkill"); 
+
+        _leftSkillAction = _playerMap.FindAction("LeftSkill");
         _rightSkillAction = _playerMap.FindAction("RightSkill");
     }
 
-    private void OnEnable() 
+    private void OnEnable()
     {
         _playerMap.Enable();
 
@@ -124,10 +134,11 @@ public class PlayerCombat : MonoBehaviour
         _lightAttackAction.started += OnLightAttackInputWrapper;
         _heavyAttackAction.started += OnHeavyAttackStart;
         _heavyAttackAction.canceled += OnHeavyAttackCancel;
+        _lightAttackAction.canceled += OnLightAttackCancel;
         _healAction.started += OnHealInput;
     }
-    
-    private void OnDisable() 
+
+    private void OnDisable()
     {
         _playerMap.Disable();
 
@@ -136,6 +147,7 @@ public class PlayerCombat : MonoBehaviour
         _lightAttackAction.started -= OnLightAttackInputWrapper;
         _heavyAttackAction.started -= OnHeavyAttackStart;
         _heavyAttackAction.canceled -= OnHeavyAttackCancel;
+        _lightAttackAction.canceled -= OnLightAttackCancel;
         _healAction.started -= OnHealInput;
     }
 
@@ -146,18 +158,18 @@ public class PlayerCombat : MonoBehaviour
     private void OnLightAttackInputWrapper(InputAction.CallbackContext ctx)
     {
         if (_bow != null && _bow.IsActive) { _bow.QuickShot(); return; }
-        OnLightAttackInput();
+        PressHand(false);
     }
-    private void OnHeavyAttackStart(InputAction.CallbackContext ctx) 
+    private void OnLightAttackCancel(InputAction.CallbackContext ctx) => ReleaseHand(false);
+    private void OnHeavyAttackStart(InputAction.CallbackContext ctx)
     {
         if (_bow != null && _bow.IsActive) { _bow.BeginCharge(); return; }
-        _isHoldingHeavy = true;
-        OnHeavyAttackInput();
+        PressHand(true);
     }
     private void OnHeavyAttackCancel(InputAction.CallbackContext ctx)
     {
         if (_bow != null && _bow.IsCharging) { _bow.ReleaseCharge(); return; }
-        OnHeavyAttackReleased();
+        ReleaseHand(true);
     }
     private void OnHealInput(InputAction.CallbackContext ctx) => UsePotion();
     #endregion
@@ -165,8 +177,8 @@ public class PlayerCombat : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (_leftSkillCooldownTimer > 0) _leftSkillCooldownTimer -= Time.deltaTime;
-        if (_rightSkillCooldownTimer > 0) _rightSkillCooldownTimer -= Time.deltaTime;
+        if (_leftSkillCooldownTimer > 0) _leftSkillCooldownTimer -= PlayerClock.deltaTime;
+        if (_rightSkillCooldownTimer > 0) _rightSkillCooldownTimer -= PlayerClock.deltaTime;
 
         RecoverFromCutOffAttack();
 
@@ -181,7 +193,9 @@ public class PlayerCombat : MonoBehaviour
             if(!_wasStaggered) CancelHeavyWindUp();
         }
         _wasStaggered = IsStaggered;
+        HoldHands();
         HandleInputBuffer();
+        EndTwinHint();
         _stateManager.HasBufferedAttack = (BufferTimer > 0);
 
         HandleHeavyChargeTimer();
@@ -204,7 +218,7 @@ public class PlayerCombat : MonoBehaviour
         }
 
         bool backToLocomotion = !_animator.IsInTransition(0) && _animator.GetCurrentAnimatorStateInfo(0).IsName("Locomotion");
-        _attackIdleTimer = backToLocomotion ? _attackIdleTimer + Time.deltaTime : 0f; // animator time, so slow-mo can't trip it
+        _attackIdleTimer = backToLocomotion ? _attackIdleTimer + PlayerClock.deltaTime : 0f; // animator time, so slow-mo can't trip it
 
         if (_attackIdleTimer < 0.5f) return;
 
@@ -215,17 +229,139 @@ public class PlayerCombat : MonoBehaviour
     }
 
     #region InputBuffer
-    private void OnLightAttackInput()
+    // Each attack button is a hand: the light attack's the left, the heavy's the right. The punch starts as the button goes
+    // down; still held before it lands, it's drawn back into that hand's heavy, which charges until it's let go. A Swift
+    // gauntlet's hand only jabs. Both buttons together are the Twin Strike.
+    private const float HoldForHeavy = 0.16f, Together = 0.12f;
+    private const float SameHandSpeed = 0.85f;  // the same hand again: its arm isn't back yet
+    private const float SameHandSeconds = 1.2f; // ...within this long of its last
+
+    private class Hand
     {
-        _currentBuffer = CombatInput.Light;
+        public bool Down, CanHold; // its button; and whether holding on may still make a heavy of this press
+        public float PressedAt = -10f;
+    }
+
+    private readonly Hand _left = new Hand(), _right = new Hand();
+    private bool _bufferHeavy, _bufferTwin; // what's waiting is that hand's heavy; or both hands'
+    private bool _heavyHand, _heavyRight;   // a heavy's been drawn back, and by which hand
+    private bool _armed;                    // this attack's hitbox has been out
+    private float _paid;                    // the stamina it took
+    private bool _runningAttack;
+    private float _attackStarted = -10f;
+    private StrikeHand _lastHand = StrikeHand.Both;
+    private float _lastPunch = -10f;
+    private float _tookBackAt = -10f;       // a punch turned into something else: its clip's still fading, and still has its events
+    private bool Fading => PlayerClock.time - _tookBackAt < 0.14f;
+    private float _swingCharge;             // how far the heavy now being swung was charged, 0 to 1
+
+    private Hand HandOf(bool right) => right ? _right : _left;
+    private static CombatInput ButtonOf(bool right) => right ? CombatInput.Heavy : CombatInput.Light; // which button, not how hard
+
+    private bool IsSwiftHand(bool right)
+    {
+        RunTimeGauntlet gauntlet = right ? _statsManager.PrimaryGauntlet : _statsManager.SecondaryGauntlet;
+        return gauntlet != null && gauntlet.BaseGauntlet != null && gauntlet.BaseGauntlet.Style == GauntletStyle.Swift;
+    }
+
+    private void PressHand(bool right)
+    {
+        Hand hand = HandOf(right), other = HandOf(!right);
+        float now = PlayerClock.time;
+        hand.Down = hand.CanHold = true;
+        hand.PressedAt = now;
+        if (TwinStrike != null && other.Down && now - other.PressedAt <= Together)
+        {
+            hand.CanHold = other.CanHold = false;
+            BufferHand(right, false);
+            _bufferTwin = true;
+            return;
+        }
+        BufferHand(right, false);
+    }
+
+    private void HoldHands()
+    {
+        Hold(false);
+        Hold(true);
+    }
+
+    private void Hold(bool right)
+    {
+        Hand hand = HandOf(right);
+        if (!hand.Down || !hand.CanHold || PlayerClock.time - hand.PressedAt < HoldForHeavy || IsSwiftHand(right)) return;
+        hand.CanHold = false;
+        if (Fresh && IsHand(_currentAttackNode, right)) // the punch is on its way: drawn back
+        {
+            TakeBack();
+            bool ran = _runningAttack;
+            StartHeavy(right, ran);
+        }
+        else if (BufferTimer > 0f && !_bufferTwin && _currentBuffer == ButtonOf(right)) BufferHand(right, true); // still waiting its turn
+    }
+
+    // A light attack that's only just started, and hasn't struck: it can still become something else.
+    private bool Fresh => _stateManager.GetCurrentState() == PlayerState.Attacking && !_armed && _currentAttackNode != null
+                          && _currentAttackType == CombatInput.Light && PlayerClock.time - _attackStarted < 0.25f;
+
+    private static bool IsHand(AttackNode node, bool right) => node.StrikingHand == (right ? StrikeHand.Right : StrikeHand.Left);
+
+    private void TakeBack()
+    {
+        if (_paid > 0f) _staminaScript.RestoreStamina(_paid);
+        _paid = 0f;
+        _lastPunch = -10f;
+        _tookBackAt = PlayerClock.time;
+    }
+
+    private void StartHeavy(bool right, bool running)
+    {
+        AttackNode node = running ? right && RunningHeavyRight != null ? RunningHeavyRight : RunningHeavyAttack : HandNode(right, true);
+        _isHoldingHeavy = _heavyHand = HandOf(right).Down;
+        _heavyRight = right;
+        AttemptAttack(node, running, CombatInput.Heavy);
+        if (_currentAttackNode != node) _isHoldingHeavy = _heavyHand = false; // no stamina for it
+    }
+
+    private void ReleaseHand(bool right)
+    {
+        Hand hand = HandOf(right);
+        hand.Down = hand.CanHold = false;
+        if (!_heavyHand || _heavyRight != right) return;
+        _heavyHand = false;
+        OnHeavyAttackReleased();
+    }
+
+    private void BufferHand(bool right, bool heavy)
+    {
+        _currentBuffer = ButtonOf(right);
+        _bufferHeavy = heavy;
+        _bufferTwin = false;
         BufferTimer = BufferDuration;
     }
 
-    private void OnHeavyAttackInput()
+    // That hand's next punch: the jab of a Swift one; or the next of its own out of the usual combo, or its heavy.
+    private int _handPunches;
+
+    private AttackNode HandNode(bool right, bool heavy)
     {
-        _currentBuffer = CombatInput.Heavy;
-        BufferTimer = BufferDuration;
+        StrikeHand hand = right ? StrikeHand.Right : StrikeHand.Left;
+        if (IsSwiftHand(right)) return right ? SwiftJab.NextHeavyAttack : SwiftJab;
+        if (heavy)
+        {
+            for (AttackNode node = StartingHeavyAttack; node != null; node = node.NextHeavyAttack)
+                if (node.StrikingHand == hand) return node;
+            return StartingHeavyAttack;
+        }
+        _ownPunches.Clear();
+        for (AttackNode node = StartingLightAttack; node != null && _ownPunches.Count < 8; node = node.NextLightAttack)
+            if (node.StrikingHand == hand) _ownPunches.Add(node);
+        if (_ownPunches.Count == 0) return StartingLightAttack;
+        AttackNode next = _ownPunches[_handPunches++ % _ownPunches.Count];
+        return next != _currentAttackNode ? next : _ownPunches[_handPunches++ % _ownPunches.Count];
     }
+
+    private readonly System.Collections.Generic.List<AttackNode> _ownPunches = new System.Collections.Generic.List<AttackNode>();
 
     private void OnHeavyAttackReleased()
     {
@@ -238,9 +374,10 @@ public class PlayerCombat : MonoBehaviour
 
     private void HandleInputBuffer()
     {
+        if (_bufferHeavy && HandOf(_currentBuffer == CombatInput.Heavy).Down) return; // held: it waits
         if(BufferTimer > 0)
         {
-            BufferTimer -= Time.deltaTime;
+            BufferTimer -= PlayerClock.deltaTime;
             if(BufferTimer <= 0) _currentBuffer = CombatInput.None;
         }
     }
@@ -248,6 +385,7 @@ public class PlayerCombat : MonoBehaviour
     private void ConsumeBuffer()
     {
         _currentBuffer = CombatInput.None;
+        _bufferHeavy = _bufferTwin = false;
         BufferTimer = 0;
     }
     #endregion
@@ -272,16 +410,17 @@ public class PlayerCombat : MonoBehaviour
 
         ForceSnapToLockOn();
         _currentlyCastingGauntlet = targetGauntlet;
+        _castingRight = !isLeftGauntlet;
         _currentSpawnPoint = isLeftGauntlet ? _leftSkillSpawnPoint : _rightSkillSpawnPoint;
 
         ConsumeBuffer();
 
         _stateManager.CarryMomentum = false;
         _stateManager.CurrentLungeSpeed = 0f;
-        _stateManager.SetPlayerState(PlayerState.Attacking); 
+        _stateManager.SetPlayerState(PlayerState.Attacking);
 
-        SkillVariation? variant = slottedSkill.GetVariationForElement(targetGauntlet.BaseGauntlet.Element);
-        
+        SkillVariation? variant = slottedSkill.GetVariationForElement(targetGauntlet.Element);
+
         if (variant.HasValue)
         {
             if (isLeftGauntlet && variant.Value.LeftGauntletAnim != null)
@@ -307,14 +446,14 @@ public class PlayerCombat : MonoBehaviour
     {
         if (_currentlyCastingGauntlet == null || _currentlyCastingGauntlet.ActiveSkillGem == null) return;
 
-        SkillVariation? variant = _currentlyCastingGauntlet.ActiveSkillGem.GetVariationForElement(_currentlyCastingGauntlet.BaseGauntlet.Element);
-        
+        SkillVariation? variant = _currentlyCastingGauntlet.ActiveSkillGem.GetVariationForElement(_currentlyCastingGauntlet.Element);
+
         if (variant.HasValue && variant.Value.WindUpVFXPrefab != null && _currentSpawnPoint != null)
         {
             // Instantiate the VFX and set the hand (_currentSpawnPoint) as its parent
             GameObject vfx = Instantiate(variant.Value.WindUpVFXPrefab, _currentSpawnPoint.position, _currentSpawnPoint.rotation, _currentSpawnPoint);
             //Destroy if Particle System doesnt stop on its own
-            Destroy(vfx, 2f); 
+            Destroy(vfx, 2f);
         }
     }
 
@@ -323,11 +462,11 @@ public class PlayerCombat : MonoBehaviour
         if (_currentlyCastingGauntlet == null || _currentlyCastingGauntlet.ActiveSkillGem == null)
         {
             Debug.LogWarning("ExecuteSkillSpawn fired, but no gauntlet was cached!");
-            return; 
+            return;
         }
 
         SkillGemData slottedSkill = _currentlyCastingGauntlet.ActiveSkillGem;
-        ElementType currentElement = _currentlyCastingGauntlet.BaseGauntlet.Element;
+        ElementType currentElement = _currentlyCastingGauntlet.Element; // an infusion gem's, or its own
 
         GameObject prefabToSpawn = slottedSkill.GetPrefabForElement(currentElement);
 
@@ -346,7 +485,8 @@ public class PlayerCombat : MonoBehaviour
                     currentTarget = PlayerCamera.Instance.currentLockOnTarget;
                 }
 
-                projectileScript.Initialize(_statsManager.CurrentDamage * GemTierInfo.SkillDamageMultiplier(_currentlyCastingGauntlet.ActiveSkillTier), _statsManager.CurrentMaxPoise, currentTarget);
+                projectileScript.CastFrom(_castingRight ? _rightHitbox : _leftHitbox, currentElement, PassiveFor(_castingRight), _currentlyCastingGauntlet.ActiveSkillTier);
+                projectileScript.Initialize(_statsManager.DamageOf(_castingRight) * GemTierInfo.SkillDamageMultiplier(_currentlyCastingGauntlet.ActiveSkillTier), _statsManager.CurrentMaxPoise, currentTarget);
 
                 if (projectileScript is FireballProjectile fireball)
                 {
@@ -386,27 +526,55 @@ public class PlayerCombat : MonoBehaviour
 
         if(currentState == PlayerState.Dodging || currentState == PlayerState.Staggered || currentState == PlayerState.Trapped) return;
 
-        if(currentState == PlayerState.Airborne)
+        bool right = _currentBuffer == CombatInput.Heavy;
+        if (currentState == PlayerState.Airborne)
         {
-            AttemptAttack(JumpAttack, true, _currentBuffer);
+            AttemptAttack(right || JumpAttackLeft == null ? JumpAttack : JumpAttackLeft, true, CombatInput.Heavy);
             return;
         }
 
-        if(currentState == PlayerState.Running)
+        bool running = currentState == PlayerState.Running;
+        bool free = running || currentState == PlayerState.Idle || currentState == PlayerState.Walking
+                    || (currentState == PlayerState.Attacking && _canCombo);
+        if (_bufferTwin)
         {
-            AttackNode nodeToPlay = (_currentBuffer == CombatInput.Light) ? RunningLightAttack : RunningHeavyAttack;
-            AttemptAttack(nodeToPlay, true, _currentBuffer);
+            if (!free && !Fresh) return;
+            if (!free) TakeBack(); // the first hand's punch, a moment ago
+            AttemptAttack(TwinStrike, running, CombatInput.Heavy);
+            if (_currentAttackNode == TwinStrike) TwinDone();
+            return;
         }
-        else if(currentState == PlayerState.Idle || currentState == PlayerState.Walking)
-        {
-            AttackNode nodeToPlay = (_currentBuffer == CombatInput.Light) ? StartingLightAttack : StartingHeavyAttack;
-            AttemptAttack(nodeToPlay, false, _currentBuffer);
-        }
-        else if(currentState == PlayerState.Attacking && _canCombo)
-        {
-            AttackNode nextNode = (_currentBuffer == CombatInput.Light) ? _currentAttackNode.NextLightAttack : _currentAttackNode.NextHeavyAttack;
-            if(nextNode != null) AttemptAttack(nextNode, false, _currentBuffer);
-        }
+        if (!free) return;
+        if (_bufferHeavy) StartHeavy(right, running);
+        else if (running) AttemptAttack(right && RunningLightRight != null ? RunningLightRight : RunningLightAttack, true, CombatInput.Light);
+        else AttemptAttack(HandNode(right, false), false, CombatInput.Light);
+    }
+
+    // ---- The Twin Strike's buttons, shown the first time something's waiting for one.
+    private static bool _twinTaught;
+    private float _twinHint = -1f; // up until then, in real time
+
+    /// <summary>An enemy's elements are both there, and it won't go off by itself.</summary>
+    public void TeachTwin()
+    {
+        if (_twinTaught || TwinStrike == null || KeyHints.Showing) return;
+        _twinTaught = true;
+        _twinHint = Time.unscaledTime + 9f;
+        KeyHints.Show(new KeyHints.Row { Action = "LightAttack+HeavyAttack", Label = MetaUi.L("Meta_Twin_Hint") });
+    }
+
+    private void TwinDone()
+    {
+        if (_twinHint < 0f) return;
+        KeyHints.Tick(0);
+        _twinHint = Mathf.Min(_twinHint, Time.unscaledTime + 1.5f);
+    }
+
+    private void EndTwinHint()
+    {
+        if (_twinHint < 0f || Time.unscaledTime < _twinHint) return;
+        _twinHint = -1f;
+        KeyHints.Hide();
     }
 
     private void AttemptAttack(AttackNode node, bool keepMomentum, CombatInput attackType)
@@ -414,6 +582,7 @@ public class PlayerCombat : MonoBehaviour
         {
             if(node == null) return;
 
+            _paid = 0f;
             if (_stateManager.IsInCombat)
             {
                 // We ARE in combat: enforce stamina rules strictly
@@ -422,11 +591,23 @@ public class PlayerCombat : MonoBehaviour
                     ConsumeBuffer();
                     return;
                 }
+                _paid = _staminaScript.CurrentStamina;
                 _staminaScript.ConsumeStamina(node.StaminaCost);
+                _paid -= _staminaScript.CurrentStamina;
             }
 
             _stateManager.CarryMomentum = keepMomentum;
             _isRotationLocked = true;
+
+            // The same hand again, at once: slower, as an arm that isn't back yet. Never a Swift one's.
+            bool light = attackType == CombatInput.Light;
+            bool again = light && !keepMomentum && node.StrikingHand == _lastHand && PlayerClock.time - _lastPunch < SameHandSeconds
+                         && !IsSwiftHand(node.StrikingHand == StrikeHand.Right);
+            _lastHand = node.StrikingHand;
+            _lastPunch = _attackStarted = PlayerClock.time;
+            _armed = false;
+            _swingCharge = 0f;
+            _runningAttack = keepMomentum && _stateManager.GetCurrentState() != PlayerState.Airborne;
 
             _currentAttackNode = node;
             _currentAttackType = attackType;
@@ -434,13 +615,24 @@ public class PlayerCombat : MonoBehaviour
             _comboQueued = true;
 
             _hasPlayedHeavyAudio = false;
-            
+
             //_stateManager.CurrentLungeSpeed = node.LungeForce; Removed for Testing a better way
             _stateManager.CanCancelAttack = false;
             _stateManager.SetPlayerState(PlayerState.Attacking);
-            _animator.SetTrigger(node.AnimationTrigger);
+            // The light attacks' states play at this parameter's speed. (Wind on both hands: quicker light punches.)
+            _animator.SetFloat(AttackSpeed, (light && _statsManager.Resonance == ElementType.Wind ? ResonantWindSpeed : 1f) * (again ? SameHandSpeed : 1f));
+            StartClip(node, keepMomentum);
             ConsumeBuffer();
         }
+    }
+
+    // Faded straight to: a trigger waits for whatever transition's already going on, a punch's return to standing included.
+    private void StartClip(AttackNode node, bool keepMomentum)
+    {
+        int state = Animator.StringToHash(node.AnimationTrigger);
+        if ((keepMomentum && !_runningAttack) || !_animator.HasState(0, state)) { _animator.SetTrigger(state); return; } // a jump's has its own way in
+        bool swift = node.StrikingHand != StrikeHand.Both && IsSwiftHand(node.StrikingHand == StrikeHand.Right);
+        _animator.CrossFadeInFixedTime(state, _runningAttack ? 0.18f : _currentAttackType == CombatInput.Heavy ? 0.07f : swift ? 0.06f : 0.1f, 0, 0f);
     }
 
     //instant snap for spells
@@ -469,7 +661,7 @@ public class PlayerCombat : MonoBehaviour
         {
             // Track the enemy during the wind-up phase (while _isRotationLocked is true).
             // Once the hitbox is armed (_isRotationLocked = false), we stop tracking so the swing follows through naturally.
-            if (_isRotationLocked) 
+            if (_isRotationLocked)
             {
                 Vector3 directionToTarget = PlayerCamera.Instance.currentLockOnTarget.position - transform.position;
                 directionToTarget.y = 0; // Keep the rotation strictly horizontal
@@ -477,15 +669,15 @@ public class PlayerCombat : MonoBehaviour
                 if (directionToTarget != Vector3.zero)
                 {
                     Quaternion targetRotation = Quaternion.LookRotation(directionToTarget.normalized);
-                    
-                    // Check if we are performing a running attack
-                    bool isRunningAttack = (_currentAttackNode == RunningLightAttack || _currentAttackNode == RunningHeavyAttack);
-                    
-                    // Use a slower turn speed (e.g., 5f) for running attacks to create U-turn arc, 
-                    // and a fast snap (30f) for standing/walking attacks
-                    float currentTurnSpeed = isRunningAttack ? 5f : 30f; 
 
-                    transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, currentTurnSpeed * Time.deltaTime);
+                    // Check if we are performing a running attack
+                    bool isRunningAttack = _runningAttack;
+
+                    // Use a slower turn speed (e.g., 5f) for running attacks to create U-turn arc,
+                    // and a fast snap (30f) for standing/walking attacks
+                    float currentTurnSpeed = isRunningAttack ? 5f : 30f;
+
+                    transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, currentTurnSpeed * PlayerClock.deltaTime);
                 }
             }
         }
@@ -499,7 +691,7 @@ public class PlayerCombat : MonoBehaviour
             if (snapDir != Vector3.zero)
             {
                 Quaternion targetRotation = Quaternion.LookRotation(snapDir);
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, 30f * Time.deltaTime);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, 30f * PlayerClock.deltaTime);
             }
         }
     }
@@ -516,9 +708,7 @@ public class PlayerCombat : MonoBehaviour
         ref ChargePulseVFX slot = ref (right ? ref _rightChargeVfx : ref _leftChargeVfx);
         if (slot == null) slot = ChargePulseVFX.Create(fist.transform);
 
-        GauntletData gauntlet = right
-            ? _statsManager.PrimaryGauntlet?.BaseGauntlet
-            : _statsManager.SecondaryGauntlet?.BaseGauntlet;
+        RunTimeGauntlet gauntlet = right ? _statsManager.PrimaryGauntlet : _statsManager.SecondaryGauntlet;
 
         _activeChargeVfx = slot;
         _activeChargeVfx.Begin(ChargePulseVFX.ElementColor(gauntlet != null ? gauntlet.Element : ElementType.Physical));
@@ -535,12 +725,16 @@ public class PlayerCombat : MonoBehaviour
 
         float maxCharge = EffectiveMaxCharge();
         _activeChargeVfx?.SetCharge(_chargeTimer / maxCharge);
-        _chargeTimer += Time.deltaTime;
+        _chargeTimer += PlayerClock.deltaTime;
+        // Drawn slowly back, then held there: left to itself the clip would run on into the swing.
+        _animator.speed = _chargeTimer < ChargeDrawSeconds ? _pullBackSpeed : 0f;
         if(_chargeTimer >= maxCharge)
         {
             HeavyAttackSwing();
         }
     }
+
+    private const float ChargeDrawSeconds = 0.18f;
 
     /// <summary>True while the player is winding up a heavy attack (enemies read this as an opening).</summary>
     public bool IsChargingHeavy => _isCharging;
@@ -555,6 +749,11 @@ public class PlayerCombat : MonoBehaviour
     private const float WindChargeScale = 0.5f;      // heavy charges twice as fast
     private const float WindChargeBonus = 1.0f;      // and gains up to +100% (instead of +50%) for a full charge
     private const float WindWindUpScale = 1.25f;     // and winds up faster
+    // With no Attunement, a little of the same
+    private const float ResonantWindSpeed = 1.1f;
+    private static readonly int AttackSpeed = Animator.StringToHash("AttackSpeed");
+    private const float FaintEarthPoiseTaken = 0.8f;
+    private const float FaintWindChargeScale = 1f / 1.2f;
 
     private AttackPassive PassiveFor(bool rightFist)
     {
@@ -562,9 +761,15 @@ public class PlayerCombat : MonoBehaviour
         if (gauntlet == null || gauntlet.BaseGauntlet == null) return default;
 
         SkillGemData gem = gauntlet.ActiveSkillGem;
-        if (gem == null || !gem.IsPassive) return default;
-
-        return new AttackPassive { Active = true, Element = gauntlet.BaseGauntlet.Element, Tier = gauntlet.ActiveSkillTier };
+        return new AttackPassive
+        {
+            Active = gem != null && gem.IsPassive,
+            Infusion = gauntlet.InfusionTier,
+            Jab = gauntlet.BaseGauntlet.Style == GauntletStyle.Swift,
+            Element = gauntlet.Element,
+            Resonant = gauntlet.Element != ElementType.Physical && _statsManager.Resonance == gauntlet.Element,
+            Tier = gauntlet.ActiveSkillTier,
+        };
     }
 
     // The passive of whichever fist the current attack uses (same hand rule as ArmTargetHitbox).
@@ -581,6 +786,7 @@ public class PlayerCombat : MonoBehaviour
             if (passive.Element == ElementType.Earth) max *= EarthChargeScale;
             else if (passive.Element == ElementType.Wind) max *= WindChargeScale;
         }
+        else if (passive.Element == ElementType.Wind) max *= FaintWindChargeScale;
         return Mathf.Max(0.01f, max);
     }
 
@@ -590,7 +796,10 @@ public class PlayerCombat : MonoBehaviour
         if (_currentAttackNode == null || _stateManager.GetCurrentState() != PlayerState.Attacking) return 1f;
 
         AttackPassive passive = CurrentPassive;
-        if (!passive.Active || passive.Element != ElementType.Earth) return 1f;
+        if (passive.Element != ElementType.Earth) return 1f;
+        if (passive.Resonant && _isCharging) return 0f; // Earth on both hands: nothing breaks a charge
+        bool heavy = _currentAttackType == CombatInput.Heavy || _isCharging;
+        if (!passive.Active) return heavy ? 1f : FaintEarthPoiseTaken;
 
         return (_currentAttackType == CombatInput.Heavy || _isCharging) ? EarthHeavyPoiseTaken : EarthLightPoiseTaken;
     }
@@ -599,51 +808,69 @@ public class PlayerCombat : MonoBehaviour
 #region AnimationEvents
     public void ArmTargetHitbox()
     {
+        if (_currentAttackNode == null || Fading) return;
         _isRotationLocked = false;
-        _activeHitbox = _leftHitbox;
-
-        ElementType strikeElement = ElementType.Physical;
-
-        if(_currentAttackNode.StrikingHand == StrikeHand.Right)
+        _armed = true;
+        bool both = _currentAttackNode.StrikingHand == StrikeHand.Both;
+        _activeHitbox = _secondHitbox = null;
+        if (both)
         {
-            _activeHitbox = _rightHitbox;
-            if (_statsManager.PrimaryGauntlet != null && _statsManager.PrimaryGauntlet.BaseGauntlet != null)
-                strikeElement = _statsManager.PrimaryGauntlet.BaseGauntlet.Element;
+            _activeHitbox = ArmFist(false, true);
+            _secondHitbox = ArmFist(true, true);
+            TwinFx();
         }
-        else // Left hand
-        {
-            if (_statsManager.SecondaryGauntlet != null && _statsManager.SecondaryGauntlet.BaseGauntlet != null)
-                strikeElement = _statsManager.SecondaryGauntlet.BaseGauntlet.Element;
-        }
+        else _activeHitbox = ArmFist(_currentAttackNode.StrikingHand == StrikeHand.Right, false);
+    }
 
-        int currentDamage = Mathf.RoundToInt(_statsManager.CurrentDamage);
+    private HitboxController _secondHitbox; // the Twin Strike's other fist
+
+    private HitboxController ArmFist(bool right, bool twin)
+    {
+        HitboxController fist = right ? _rightHitbox : _leftHitbox;
+        RunTimeGauntlet gauntlet = right ? _statsManager.PrimaryGauntlet : _statsManager.SecondaryGauntlet;
         int currentPoise = Mathf.RoundToInt(_statsManager.CurrentPoiseDamage); // need to add poiseDamage to _statsManager
+        AttackPassive passive = PassiveFor(right);
+        passive.Twin = twin;
 
-        float chargeBonus = 1.0f;
-        AttackPassive passive = PassiveFor(_currentAttackNode.StrikingHand == StrikeHand.Right);
-
-        if(_isCharging && _chargeTimer > 0)
-        {
-            float maxBonus = (passive.Active && passive.Element == ElementType.Wind) ? WindChargeBonus : 0.5f;
-            chargeBonus += Mathf.Clamp01(_chargeTimer / EffectiveMaxCharge()) * maxBonus;
-        }
-
-        int finalDamage = Mathf.RoundToInt(currentDamage * _currentAttackNode.DamageMult * chargeBonus);
+        float maxBonus = (passive.Active && passive.Element == ElementType.Wind) ? WindChargeBonus : 0.5f;
+        float chargeBonus = 1f + _swingCharge * maxBonus;
+        int finalDamage = Mathf.RoundToInt(Mathf.RoundToInt(_statsManager.DamageOf(right)) * _currentAttackNode.DamageMult * chargeBonus);
         int finalPoise = Mathf.RoundToInt(currentPoise * _currentAttackNode.DamageMult * chargeBonus);
 
-        if(_activeHitbox != null)
+        // Attunement in a Swift gauntlet: its first jab out of a quick step lands twice as hard, with the other hand's
+        // element bursting round it.
+        if (passive.Jab && passive.Active && _currentAttackType == CombatInput.Light && PlayerClock.time - _movement.LastStep < AttunedStepSeconds)
         {
-            _activeHitbox.EnableCollider(finalDamage, finalPoise, _currentAttackType, strikeElement, passive);
+            _movement.LastStep = -10f;
+            finalDamage *= 2;
+            StyleAttunement.Burst(_healthScript, transform.position + transform.forward * 1.6f, 2.2f, _statsManager.OtherElement(gauntlet),
+                gauntlet.ActiveSkillTier, finalDamage * 0.5f, this);
         }
+
+        if (fist != null) fist.EnableCollider(finalDamage, finalPoise, _currentAttackType, gauntlet != null ? gauntlet.Element : ElementType.Physical, passive);
+        return fist;
+    }
+
+    // Both fists meeting: each hand's colour, and a ring over the floor.
+    private void TwinFx()
+    {
+        Vector3 at = transform.position + transform.forward * 1.1f + Vector3.up * 0.35f;
+        for (int side = 0; side < 2; side++)
+        {
+            RunTimeGauntlet gauntlet = side == 1 ? _statsManager.PrimaryGauntlet : _statsManager.SecondaryGauntlet;
+            Hue hue = Hue.From(PlayerBow.Colour(gauntlet != null ? gauntlet.Element : ElementType.Physical));
+            HellFx.Splinters(at + transform.right * (side == 1 ? 0.15f : -0.15f), 1.7f, hue, 0.22f);
+            HellFx.GroundRing(EnemyFx.FloorUnder(at), 0.4f, 2.6f - side * 0.7f, hue, 0.35f, 0.82f);
+        }
+        if (PlayerCamera.Instance != null) PlayerCamera.Instance.Kick(transform.forward, 0.12f);
+        HitFeel.Rumble(0.4f, 0.6f, 0.12f);
     }
 
     public void DisarmTargetHitbox()
     {
-        if(_activeHitbox != null)
-        {
-            _activeHitbox.DisableCollider();
-            _activeHitbox = null;
-        }
+        if (_activeHitbox != null) _activeHitbox.DisableCollider();
+        if (_secondHitbox != null) _secondHitbox.DisableCollider();
+        _activeHitbox = _secondHitbox = null;
     }
 
     public void OpenComboWindow()
@@ -663,7 +890,7 @@ public class PlayerCombat : MonoBehaviour
         _canCombo = false;
         _comboQueued = false;
         _stateManager.CanCancelAttack = false;
-        
+
         if (_stateManager.GetCurrentState() == PlayerState.Attacking)
         {
             _stateManager.SetPlayerState(PlayerState.Idle);
@@ -686,9 +913,10 @@ public class PlayerCombat : MonoBehaviour
     {
         if (IsStaggered) return;
 
-        if (_isHoldingHeavy)
+        if (_isHoldingHeavy && !_isCharging && !_armed)
         {
             _isCharging = true;
+            _chargeTimer = 0f;
             _animator.speed = _pullBackSpeed;
             BeginChargeVfx();
         }
@@ -702,7 +930,8 @@ public class PlayerCombat : MonoBehaviour
         {
             AttackPassive passive = CurrentPassive;
             bool wind = passive.Active && passive.Element == ElementType.Wind;
-            _animator.speed = _normHeavyWindUp * (wind ? WindWindUpScale : 1f);
+            // Drawn back out of a punch, it's been winding up as long as the button's been held already.
+            _animator.speed = _normHeavyWindUp * (wind ? WindWindUpScale : 1f) * (Fading ? 1.6f : 1f);
         }
     }
 
@@ -713,7 +942,11 @@ public class PlayerCombat : MonoBehaviour
         _animator.speed = 1f;
 
         // Only a swing that was really charging goes off; the animation event also calls this on uncharged swings.
-        if (_isCharging) _activeChargeVfx?.Release();
+        if (_isCharging)
+        {
+            _activeChargeVfx?.Release();
+            _swingCharge = Mathf.Clamp01(_chargeTimer / EffectiveMaxCharge()); // for the hit, when it comes
+        }
         _isCharging = false;
         _chargeTimer = 0f;
 
@@ -724,15 +957,15 @@ public class PlayerCombat : MonoBehaviour
             {
                 audioScript.PlayHeavyAttack();
             }
-            
+
             // Close the latch so the timeline bookmark can't trigger it again
-            _hasPlayedHeavyAudio = true; 
+            _hasPlayedHeavyAudio = true;
         }
     }
 
     public void ApplyLungeForce()
     {
-        if (IsStaggered) return;
+        if (IsStaggered || Fading || _currentAttackNode == null) return;
 
         _stateManager.CurrentLungeSpeed = _currentAttackNode.LungeForce;
     }

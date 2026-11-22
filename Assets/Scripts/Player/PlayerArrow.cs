@@ -80,10 +80,10 @@ public class PlayerArrow : MonoBehaviour
 
     private void Update()
     {
-        _life -= Time.deltaTime;
+        _life -= PlayerClock.deltaTime;
         if (_life <= 0f) { Destroy(gameObject); return; }
 
-        Vector3 step = _velocity * Time.deltaTime;
+        Vector3 step = _velocity * PlayerClock.deltaTime;
         float distance = step.magnitude;
         RaycastHit[] hits = Physics.SphereCastAll(transform.position, _radius, step.normalized, distance, ~0, QueryTriggerInteraction.Collide);
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
@@ -108,7 +108,7 @@ public class PlayerArrow : MonoBehaviour
                     float speed = _velocity.magnitude;
                     _velocity.y = 0f;
                     _velocity = _velocity.normalized * speed;
-                    step = _velocity * Time.deltaTime;
+                    step = _velocity * PlayerClock.deltaTime;
                     transform.rotation = Quaternion.LookRotation(_velocity);
                     break; // what else this sweep found lay along the old, downward path (the floor, usually)
                 }
@@ -140,7 +140,7 @@ public class PlayerArrow : MonoBehaviour
 
         // As if the gauntlet that shot it had punched: its Attunement, and its half of a reaction.
         AttackPassiveEffects.OnHit(_attunement, enemy, _damage, kind, _runner);
-        if (_fist != null) ElementReactions.OnPunch(_fist, _element, _attunement, enemy, _damage);
+        if (_fist != null) ElementReactions.OnPunch(_fist, _element, _attunement, enemy, _damage, _pierce, _pierce);
     }
 
 }

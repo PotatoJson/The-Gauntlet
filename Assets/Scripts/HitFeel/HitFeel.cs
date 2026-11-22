@@ -76,7 +76,10 @@ public static class HitFeel
         PlayerCamera.Instance.Kick(dir, Mathf.Lerp(0.07f, 0.16f, Mathf.Clamp01(damage / 30f)));
     }
 
-    private static void Rumble(float low, float high, float seconds)
+    /// <summary>The whole world slowed for an instant, in real seconds: the weight in a big blow.</summary>
+    public static void SlowBeat(float scale, float hold, float ease) => Runner.SlowBeat(scale, hold, ease);
+
+    public static void Rumble(float low, float high, float seconds)
     {
         Gamepad pad = Gamepad.current;
         if (pad == null || !InputHelper.IsGamepadLastUsed()) return;
@@ -141,16 +144,19 @@ public class HitFeelRunner : MonoBehaviour
             if (other != dead && !other.IsDead()) return;
         }
 
-        if (_slowMo != null) return;
-        _slowMo = StartCoroutine(SlowMoRoutine());
+        SlowBeat(0.3f, 0.35f, 0.2f);
     }
 
-    private IEnumerator SlowMoRoutine()
+    public void SlowBeat(float slow, float hold, float ease)
+    {
+        if (_slowMo == null) _slowMo = StartCoroutine(SlowMoRoutine(slow, hold, ease));
+    }
+
+    private IEnumerator SlowMoRoutine(float slow, float hold, float ease)
     {
         // Only from normal speed, so it never fights a menu or another time effect.
         if (!Mathf.Approximately(Time.timeScale, 1f)) { _slowMo = null; yield break; }
 
-        const float slow = 0.3f, hold = 0.35f, ease = 0.2f;
         Time.timeScale = slow;
 
         float t = 0f;

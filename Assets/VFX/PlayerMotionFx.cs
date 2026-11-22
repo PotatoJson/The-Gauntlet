@@ -29,7 +29,7 @@ public class PlayerMotionFx : MonoBehaviour
     private void LateUpdate()
     {
         bool sprinting = _state.GetCurrentState() == PlayerState.Running;
-        _sprintAmount = Mathf.MoveTowards(_sprintAmount, sprinting ? 1f : 0f, SprintFadeSpeed * Time.deltaTime);
+        _sprintAmount = Mathf.MoveTowards(_sprintAmount, sprinting ? 1f : 0f, SprintFadeSpeed * PlayerClock.deltaTime);
 
         if (_sprintAmount <= 0f && _sprintLines == null) return; // not created until the first sprint
         if (!EnsureSprintLines()) return;

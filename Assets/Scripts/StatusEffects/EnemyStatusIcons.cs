@@ -1,11 +1,11 @@
 using DG.Tweening;
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
 
 /// <summary>
 /// Little icons floating above an enemy's head for what is affecting it: burning, chilled / frost (with the
-/// stack count), shocked, and buffed by a Caster or Elite. Added to every enemy at runtime from a prefab in
+/// stack count), shocked, and buffed by a Caster or Elite. Each is a box: its rim is a clock that runs down, and how many
+/// times over it's on (burns, frost) is in the corner. Added to every enemy at runtime from a prefab in
 /// Resources/EnemyFx, so no enemy prefab needs editing.
 /// </summary>
 public class EnemyStatusIcons : MonoBehaviour
@@ -17,12 +17,10 @@ public class EnemyStatusIcons : MonoBehaviour
     [SerializeField] private Sprite frostIcon;
     [SerializeField] private Sprite joltIcon;
     [SerializeField] private Sprite buffIcon;
-    [SerializeField] private TMP_FontAsset stackFont;
 
     [Header("Layout")]
-    [Tooltip("Height above the enemy's feet. The health bar sits at 2.2.")]
-    [SerializeField] private float height = 2.75f;
     [SerializeField] private float spacing = 0.6f;
+    private const float FrameSize = 0.8f, FrameGap = 0.08f;
 
     private enum Kind { Burn, Frost, Jolt, Buff }
 
@@ -30,14 +28,18 @@ public class EnemyStatusIcons : MonoBehaviour
     {
         public Kind kind;
         public Transform root;
-        public SpriteRenderer renderer;
-        public TextMeshPro stacks;
+        public SpriteRenderer frame, renderer;
+        public Color rim;
+        public float left = 1f; // of it, 1 to 0
+        public SpriteRenderer stacks;
+        public int stacksShown;
         public bool shown;
     }
 
     private BaseEnemy _enemy;
     private StatusManager _status;
     private Transform _camera;
+    private float _top = -1f; // how tall the enemy is
     private readonly List<Icon> _icons = new List<Icon>();
     private readonly List<Icon> _visible = new List<Icon>();
 
@@ -78,31 +80,46 @@ public class EnemyStatusIcons : MonoBehaviour
         root.SetParent(transform, false);
         root.localScale = Vector3.zero;
 
-        var renderer = root.gameObject.AddComponent<SpriteRenderer>();
+        if (_frameMaterial == null) _frameMaterial = new Material(HellFx.Load("StatusFrame"));
+        var frame = new GameObject("Frame").AddComponent<SpriteRenderer>();
+        frame.transform.SetParent(root, false);
+        frame.sprite = ElementSigns.Blank;
+        frame.transform.localScale = Vector3.one * (FrameSize / frame.sprite.bounds.size.x);
+        frame.sortingOrder = 199;
+        frame.sharedMaterial = _frameMaterial;
+
+        var renderer = new GameObject("Sign").AddComponent<SpriteRenderer>();
+        renderer.transform.SetParent(root, false);
         renderer.sprite = sprite;
+        renderer.transform.localScale = Vector3.one * (FrameSize * 0.68f / sprite.bounds.size.x); // a little over its rim
         renderer.sortingOrder = 200;
+        renderer.sharedMaterial = ReactionMeter.Overlay; // a tall enemy's hang in front of it
 
-        var icon = new Icon { kind = kind, root = root, renderer = renderer };
+        var icon = new Icon { kind = kind, root = root, frame = frame, renderer = renderer, rim = RimOf(kind) };
 
-        if (kind == Kind.Frost)
+        if (kind == Kind.Frost || kind == Kind.Burn)
         {
-            var text = new GameObject("Stacks").AddComponent<TextMeshPro>();
-            text.transform.SetParent(root, false);
-            text.transform.localPosition = new Vector3(0.3f, -0.3f, -0.01f);
-            if (stackFont != null) text.font = stackFont;
-            text.fontSize = 4.5f;
-            text.alignment = TextAlignmentOptions.Center;
-            text.color = Color.white;
-            text.outlineWidth = 0.35f;
-            text.outlineColor = Color.black;
-            text.sortingOrder = 201;
-            text.text = "";
-            icon.stacks = text;
+            icon.stacks = new GameObject("Stacks").AddComponent<SpriteRenderer>();
+            icon.stacks.transform.SetParent(root, false);
+            icon.stacks.sortingOrder = 201;
+            icon.stacks.sharedMaterial = ReactionMeter.Overlay;
+            icon.stacks.color = new Color(0.8f, 0.8f, 0.8f, 1f);
+            icon.stacks.transform.localScale = Vector3.one * (FrameSize / 26f * 2f * ElementSigns.PixelsPerUnit); // two of the box's pixels to each of its own
         }
 
         root.gameObject.SetActive(false);
         _icons.Add(icon);
     }
+
+    private static Material _frameMaterial;
+
+    private static Color RimOf(Kind kind) => kind switch
+    {
+        Kind.Burn => new Color(0.56f, 0.17f, 0.02f),
+        Kind.Frost => new Color(0.09f, 0.28f, 0.46f),
+        Kind.Jolt => new Color(0.46f, 0.36f, 0.03f),
+        _ => new Color(0.42f, 0.07f, 0.06f),
+    };
 
     private void LateUpdate()
     {
@@ -116,13 +133,17 @@ public class EnemyStatusIcons : MonoBehaviour
 
         if (_status == null) _status = _enemy.GetComponent<StatusManager>();
 
-        // Sit above the head (in world space, whatever way the enemy is facing) and face the camera.
-        transform.position = _enemy.transform.position + Vector3.up * height;
+        // Sit above the head (in world space, whatever way the enemy is facing) and face the camera; under the top of the
+        // screen where the head's above that.
+        if (_top < 0f) _top = ReactionMeter.TopOf(_enemy);
+        transform.position = ReactionMeter.Over(_enemy, _top, out float size);
+        transform.localScale = Vector3.one * (size * ReactionMeter.IconScale / Mathf.Max(0.01f, _enemy.transform.lossyScale.y));
         Transform cam = GetCamera();
         if (cam != null) transform.rotation = cam.rotation;
 
         bool burning = false, frozen = false, shocked = false;
-        int stacks = 0;
+        float burnLeft = 1f, frostLeft = 1f, joltLeft = 1f;
+        int stacks = 0, burns = 0;
         bool chilled = false;
 
         if (_status != null)
@@ -131,12 +152,16 @@ public class EnemyStatusIcons : MonoBehaviour
             {
                 switch (effect.StatusID)
                 {
-                    case "Burn": burning = true; break;
+                    case "Burn":
+                        burning = true;
+                        burnLeft = effect.Remaining / Mathf.Max(0.1f, effect.Duration);
+                        burns = effect is BurnStatus burn ? burn.Stacks : 1;
+                        break;
                     case "Slow": chilled = true; break;
-                    case "Jolted": shocked = true; break;
+                    case "Jolted": shocked = true; joltLeft = effect.Remaining / Mathf.Max(0.1f, effect.Duration); break;
                     case "Frost":
                         var frost = effect as FrostStatus;
-                        if (frost != null) { stacks = frost.Stacks; frozen = frost.IsFrozen; }
+                        if (frost != null) { stacks = frost.Stacks; frozen = frost.IsFrozen; frostLeft = frost.Left; }
                         break;
                 }
             }
@@ -160,19 +185,38 @@ public class EnemyStatusIcons : MonoBehaviour
             if (want) _visible.Add(icon);
 
             if (icon.kind == Kind.Frost && icon.stacks != null)
-                icon.stacks.text = (!frozen && stacks > 0) ? stacks.ToString() : "";
+                ShowStacks(icon, frozen ? 0 : stacks);
+            if (icon.kind == Kind.Burn && want) ShowStacks(icon, burns);
+
+            icon.left = icon.kind == Kind.Burn ? burnLeft : icon.kind == Kind.Frost ? frostLeft : icon.kind == Kind.Jolt ? joltLeft : 1f;
+            Color rim = icon.rim;
+            rim.a = Mathf.Clamp(icon.left, 0.004f, 1f); // the shader's clock
+            icon.frame.color = rim;
         }
 
         // Centre the row.
-        float startX = -(_visible.Count - 1) * spacing * 0.5f;
+        float step = Mathf.Max(spacing, FrameSize + FrameGap);
+        float startX = -(_visible.Count - 1) * step * 0.5f;
         for (int i = 0; i < _visible.Count; i++)
         {
             Icon icon = _visible[i];
-            Vector3 target = new Vector3(startX + i * spacing, 0f, 0f);
+            Vector3 target = new Vector3(startX + i * step, 0f, 0f);
             icon.root.localPosition = Vector3.Lerp(icon.root.localPosition, target, 1f - Mathf.Exp(-14f * Time.deltaTime));
 
             Animate(icon, frozen);
         }
+    }
+
+    // In the box's bottom right corner, hanging out of it a little.
+    private static void ShowStacks(Icon icon, int count)
+    {
+        if (icon.stacksShown == count) return;
+        icon.stacksShown = count;
+        icon.stacks.enabled = count > 0;
+        if (count <= 0) return;
+        icon.stacks.sprite = ElementSigns.Number(count);
+        Vector3 half = icon.stacks.sprite.bounds.extents * icon.stacks.transform.localScale.x;
+        icon.stacks.transform.localPosition = new Vector3(FrameSize * 0.6f - half.x, -FrameSize * 0.56f + half.y, 0f);
     }
 
     private void SetShown(Icon icon, bool shown)
@@ -203,7 +247,7 @@ public class EnemyStatusIcons : MonoBehaviour
     private void Animate(Icon icon, bool frozen)
     {
         float t = Time.time;
-        Vector3 pos = icon.root.localPosition;
+        Vector3 pos = Vector3.zero;
 
         switch (icon.kind)
         {
@@ -230,7 +274,7 @@ public class EnemyStatusIcons : MonoBehaviour
                 break;
         }
 
-        icon.root.localPosition = pos;
+        icon.renderer.transform.localPosition = pos; // the sign moves; its box doesn't
     }
 
     private Transform GetCamera()

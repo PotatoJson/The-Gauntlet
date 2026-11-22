@@ -9,8 +9,15 @@ using UnityEngine;
 public struct AttackPassive
 {
     public bool Active;
+    public int Infusion;  // the tier of the infusion gem its element comes from, or 0 (see ElementReactions)
+    public bool Jab;      // thrown by a Swift gauntlet: too quick to leave an element every time
+    public bool Twin;     // one fist of a Twin Strike, which sets off what's been built up (ElementReactions)
+    public bool Resonant; // both hands are of its element: they can't react, so each does a little more (AttackPassiveEffects)
     public ElementType Element;
     public int Tier;
+
+    /// <summary>An element with no Attunement to bring it out: only a little of it shows.</summary>
+    public bool Faint => !Active && Element != ElementType.Physical;
 
     /// <summary>Higher tiers push the elemental effects harder (same curve as skill damage).</summary>
     public float Strength => GemTierInfo.SkillDamageMultiplier(Tier);
@@ -37,11 +44,29 @@ public static class AttackPassiveEffects
     private const int LightStacks = 1;
     private const int HeavyStacks = 2;
 
+    // Without Attunement, a little of the same. A Swift gauntlet's jab counts for half a hit.
+    private const float FaintBurnFraction = 0.1f, FaintBurnSeconds = 2f;
+    private const float FaintHitsToFrost = 2f;
+    private const float FaintJumpFraction = 0.3f;
+
+    // Both hands of one element. Wind's (quicker light punches) and Earth's (a charge that can't be broken) are PlayerCombat's.
+    public const int ResonantBurns = 3;      // burns stack this high
+    public const int ResonantFreezeAt = 7;   // stacks of frost
+    public const int ResonantJumps = 1;      // more
+
+    /// <summary>How high this one's burns stack.</summary>
+    public static int BurnStacks(AttackPassive passive) => passive.Resonant ? ResonantBurns : 1;
+
+    /// <summary>How many stacks of its frost freeze.</summary>
+    public static int FreezeAt(AttackPassive passive) => passive.Resonant ? ResonantFreezeAt : FrostStatus.StacksToFreeze;
+
     private static Material _zapMaterial;
 
     public static void OnHit(AttackPassive passive, BaseEnemy enemy, int damage, CombatInput attack, MonoBehaviour runner)
     {
-        if (!passive.Active || enemy == null) return;
+        if (enemy == null) return;
+        if (passive.Faint) { OnFaintHit(passive, enemy, damage, attack, runner); return; }
+        if (!passive.Active) return;
 
         switch (passive.Element)
         {
@@ -49,7 +74,7 @@ public static class AttackPassiveEffects
                 if (attack == CombatInput.Light && !enemy.IsDead())
                 {
                     float dps = Mathf.Max(1f, damage * BurnDamageFraction * passive.Strength);
-                    StatusManager.For(enemy).ApplyStatus(new BurnStatus(dps, BurnSeconds));
+                    StatusManager.For(enemy).ApplyStatus(new BurnStatus(dps, BurnSeconds, BurnStacks(passive)));
                 }
                 break;
 
@@ -63,7 +88,7 @@ public static class AttackPassiveEffects
                         frost = new FrostStatus(passive.Strength);
                         status.ApplyStatus(frost);
                     }
-                    frost.AddStacks(enemy, attack == CombatInput.Heavy ? HeavyStacks : LightStacks);
+                    frost.AddStacks(enemy, attack == CombatInput.Heavy ? HeavyStacks : LightStacks, FreezeAt(passive));
                 }
                 break;
 
@@ -71,8 +96,32 @@ public static class AttackPassiveEffects
                 bool heavy = attack == CombatInput.Heavy;
                 runner.StartCoroutine(ChainRoutine(enemy,
                     damage * (heavy ? HeavyDamageFraction : LightDamageFraction) * passive.Strength,
-                    heavy ? HeavyJumps : LightJumps,
+                    (heavy ? HeavyJumps : LightJumps) + (passive.Resonant ? ResonantJumps : 0),
                     heavy ? HeavyRadius : LightRadius));
+                break;
+        }
+    }
+
+    private static void OnFaintHit(AttackPassive passive, BaseEnemy enemy, int damage, CombatInput attack, MonoBehaviour runner)
+    {
+        float hits = passive.Jab ? 0.5f : 1f;
+        switch (passive.Element)
+        {
+            case ElementType.Fire:
+                if (attack != CombatInput.Light || enemy.IsDead() || !ElementMark.For(enemy).Counts(ElementType.Fire, hits, 1f)) break;
+                StatusManager.For(enemy).ApplyStatus(new BurnStatus(Mathf.Max(1f, damage * FaintBurnFraction), FaintBurnSeconds, BurnStacks(passive)));
+                break;
+
+            case ElementType.Ice:
+                if (enemy.IsDead() || !ElementMark.For(enemy).Counts(ElementType.Ice, hits, FaintHitsToFrost)) break;
+                StatusManager status = StatusManager.For(enemy);
+                FrostStatus frost = status.Get<FrostStatus>();
+                if (frost == null) { frost = new FrostStatus(1f); status.ApplyStatus(frost); }
+                frost.AddStacks(enemy, 1, FreezeAt(passive));
+                break;
+
+            case ElementType.Lightning:
+                if (attack == CombatInput.Heavy) runner.StartCoroutine(ChainRoutine(enemy, damage * FaintJumpFraction, 1 + (passive.Resonant ? ResonantJumps : 0), LightRadius));
                 break;
         }
     }

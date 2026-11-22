@@ -27,6 +27,12 @@ public static class MetaUi
     {
         get
         {
+            // In play, the current language's, straight away: waiting for the swap would show a frame of empty boxes.
+            if (Application.isPlaying)
+            {
+                var localized = LocalizationSettings.AssetDatabase.GetLocalizedAsset<TMP_FontAsset>("UIFonts", "MainFont");
+                if (localized != null) return localized;
+            }
             if (_font == null)
             {
                 LocalizedFontAsset any = Object.FindAnyObjectByType<LocalizedFontAsset>(FindObjectsInactive.Include);
@@ -90,14 +96,16 @@ public static class MetaUi
         RectTransform rt = Rect(name, parent, size);
         rt.anchoredPosition = pos;
         var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
-        if (Font != null) t.font = Font;
+        TMP_FontAsset font = Font;
+        if (font != null) t.font = font;
         t.fontSize = fontSize;
         t.alignment = align;
         t.color = InkBrown;
         t.raycastTarget = false;
         t.textWrappingMode = TextWrappingModes.Normal;
         t.overflowMode = TextOverflowModes.Overflow;
-        if (_fontRef != null) rt.gameObject.AddComponent<LocalizedFontAsset>().AssetReference = _fontRef;
+        if (Application.isPlaying) LocalizedFontAsset.Add(t);
+        else if (_fontRef != null) rt.gameObject.AddComponent<LocalizedFontAsset>().AssetReference = _fontRef;
         return t;
     }
 
@@ -110,6 +118,16 @@ public static class MetaUi
         img.rectTransform.anchoredPosition = pos;
 
         var btn = img.gameObject.AddComponent<Button>();
+        Skin(btn, img, sprite);
+
+        label = Text("Label", img.transform, Vector2.zero, size - new Vector2(16, 8), fontSize, TextAlignmentOptions.Center);
+        label.color = Parchment;
+        return btn;
+    }
+
+    /// <summary>The look of a button on one of the sheets' button sprites, and of its states.</summary>
+    public static void Skin(Button btn, Image img, string sprite)
+    {
         btn.targetGraphic = img;
         ColorBlock c = btn.colors;
         c.normalColor = Color.white;
@@ -135,10 +153,6 @@ public static class MetaUi
             };
             img.gameObject.AddComponent<DeselectOnExit>();
         }
-
-        label = Text("Label", img.transform, Vector2.zero, size - new Vector2(16, 8), fontSize, TextAlignmentOptions.Center);
-        label.color = Parchment;
-        return btn;
     }
 
     /// <summary>Rank pips: filled up to <paramref name="rank"/> of <paramref name="max"/>.</summary>

@@ -137,8 +137,8 @@ public class CompendiumUI : MetaScreen
                 {
                     Kind = kind, Id = d.name,
                     Icon = d.Icon != null ? d.Icon : img != null ? img.sprite : null,
-                    Name = MetaUi.L("Meta_Gauntlet_" + d.Element),
-                    Desc = MetaUi.L("Meta_GauntletDesc_" + d.Element),
+                    Name = MetaUi.L("Meta_Gauntlet_" + d.Key),
+                    Desc = MetaUi.L("Meta_GauntletDesc_" + d.Key),
                     Type = MetaUi.L("Meta_Element_" + (d.Element == ElementType.Physical ? "Physical" : d.Element.ToString())),
                     Extra = MetaUi.L("Meta_Comp_Damage", d.Damage),
                 });

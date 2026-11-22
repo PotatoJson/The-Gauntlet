@@ -25,7 +25,6 @@ public class DemonBossIntro : BossIntroCutscene
     private const float WideSeconds = 2.6f;
     private const float LookAngle = 65f;
     private const float OrbitRadius = 5.5f;
-    private static readonly Color LandingDust = new Color(0.55f, 0.5f, 0.42f, 1f);
 
     [SerializeField, Tooltip("The scene object holding this room's torches; every light under it goes out and comes back.")]
     private string roomName = "Boss Chamber";
@@ -161,7 +160,7 @@ public class DemonBossIntro : BossIntroCutscene
         for (int i = 0; i < _torches.Count; i++)
         {
             _torches[i].Set(true);
-            EnemyFx.Strike(_torches[i].position, 0.7f, EnemyFx.Fire);
+            BrutusFx.Kindle(_torches[i].position);
             SetClayBrightness(Mathf.Lerp(DarkClay, 1f, Mathf.Pow(i / Mathf.Max(1f, _torches.Count - 1), 2f)));
 
             wait += TorchGap(i);
@@ -326,7 +325,7 @@ public class DemonBossIntro : BossIntroCutscene
         _player.rotation = facing;
         _playerAnimator.CrossFadeInFixedTime("Locomotion", 0.25f);
         FMODUnity.RuntimeManager.PlayOneShot("event:/Player/Player_Land", _landing);
-        EnemyFx.Impact(_landing, 1.3f, LandingDust);
+        BrutusFx.Landing(_landing, 1.3f);
 
         _cameraShake = 0.08f;
         yield return new WaitForSecondsRealtime(0.18f);

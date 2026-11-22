@@ -26,6 +26,22 @@ public class GauntletManager : MonoBehaviour
     public int currentActiveSlots { get; private set; }
     public GauntletRarity currentRarity { get; private set; }
 
+    /// <summary>Whether a finger socket of this gauntlet's would take this gem: any stat gem but an infusion, which only goes
+    /// in a Guard or Swift gauntlet, and one to a gauntlet (not counting one already in <paramref name="socket"/>).</summary>
+    public bool Accepts(DraggableGem gem, Transform socket)
+    {
+        if (gem == null || !(gem.LinkedGemData is StatGemData data)) return false;
+        if (!data.IsInfusion) return true;
+        if (LinkedGauntletData == null || LinkedGauntletData.Style == GauntletStyle.Normal) return false;
+        foreach (GameObject other in fingerSlots)
+        {
+            if (other == null || other.transform == socket) continue;
+            DraggableGem held = other.GetComponentInChildren<DraggableGem>(true);
+            if (held != null && held != gem && held.LinkedGemData is StatGemData worn && worn.IsInfusion) return false;
+        }
+        return true;
+    }
+
     private Transform _currentBracketTarget;
 
     // Shown anywhere (a chest's choice, the inventory): the Compendium has seen it.

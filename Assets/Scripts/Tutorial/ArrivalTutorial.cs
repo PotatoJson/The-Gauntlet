@@ -14,16 +14,12 @@ using UnityEngine.SceneManagement;
 ///  4. Cutscene, no skipping: an eyeball shoots him in the back. Time stops until he drinks a potion.
 ///  5. Kill the eyeball; a portal opens at the far end and takes him to the Dungeon.
 ///
-/// Played on the first New Game only (<see cref="Done"/>); the main menu's Tutorial button replays it, and then the
-/// portal goes back to the menu instead.
+/// Played on New Game; the main menu's Tutorial button replays it, and then the portal goes back to the menu instead.
 /// </summary>
 public class ArrivalTutorial : MonoBehaviour
 {
     public const string SceneName = "Arrival";
     private const string DoneKey = "TutorialDone";
-
-    /// <summary>Whether this player has finished the tutorial before (so New Game can skip it).</summary>
-    public static bool Done => PlayerPrefs.GetInt(DoneKey, 0) == 1;
 
     /// <summary>Set by the main menu's Tutorial button: a replay, which ends back at the menu.</summary>
     public static bool ReplayFromMenu;
@@ -235,7 +231,7 @@ public class ArrivalTutorial : MonoBehaviour
         if (exitBarrier != null)
         {
             Vector3 at = exitBarrier.transform.position;
-            FMODUnity.RuntimeManager.PlayOneShot("event:/Environment/Glass_Shatter", at);
+            FMODUnity.RuntimeManager.PlayOneShot("event:/Boss/Glass_Shatter", at);
             EnemyFx.Impact(at, 3f, Gold);
             exitBarrier.SetActive(false);
         }
@@ -256,7 +252,8 @@ public class ArrivalTutorial : MonoBehaviour
 
     private IEnumerator Fight(GameObject grunt)
     {
-        KeyHints.Show(Row("LightAttack", "Tut_Light"), Row("HeavyAttack", "Tut_Heavy"));
+        KeyHints.Show(new KeyHints.Row { Action = "LightAttack", Label = MetaUi.L("Meta_Swift_PunchL") },
+            new KeyHints.Row { Action = "HeavyAttack", Label = MetaUi.L("Meta_Swift_PunchR") });
         InputAction light = InputSystem.actions.FindAction("LightAttack");
         InputAction heavy = InputSystem.actions.FindAction("HeavyAttack");
         bool lit = false, heaved = false;
@@ -409,8 +406,6 @@ public class ArrivalTutorial : MonoBehaviour
 
     private void Finish()
     {
-        PlayerPrefs.SetInt(DoneKey, 1);
-        PlayerPrefs.Save();
         InventoryManager.StartEmptyHanded = false;
 
         if (ReplayFromMenu)
@@ -419,6 +414,8 @@ public class ArrivalTutorial : MonoBehaviour
             SceneManager.LoadScene("MainMenu");
             return;
         }
+
+        MetaProgress.SetFlag(DoneKey);
 
         // The tutorial's level and gems were for practice. The portal opens on the Library, the hub between runs:
         // runs start from its hellgate, fresh, at level 1 with the plain gauntlets.

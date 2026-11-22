@@ -37,7 +37,7 @@ public static class PauseMenuBuilder
             so.FindProperty("hellMenu").objectReferenceValue = style;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            DressSettings(menu, (RectTransform)so.FindProperty("settingsPanel").objectReferenceValue);
+            DressSettings((RectTransform)so.FindProperty("settingsPanel").objectReferenceValue);
             PrefabUtility.SaveAsPrefabAsset(canvas, CanvasPath);
         }
         finally
@@ -173,7 +173,7 @@ public static class PauseMenuBuilder
 
     // The Settings panel in the same clothes: the obsidian frame, a stone tab column, and the tabs as paper buttons
     // that burn red when open. The pages themselves (paper, dark text) are left as they are.
-    private static void DressSettings(GauntletMenu menu, RectTransform settings)
+    internal static void DressSettings(RectTransform settings)
     {
         if (settings == null) return;
         if (settings.TryGetComponent(out Image frame) && MetaUi.Sprite("hell_frame") != null)
@@ -181,12 +181,14 @@ public static class PauseMenuBuilder
             frame.sprite = MetaUi.Sprite("hell_frame");
             frame.type = Image.Type.Sliced;
             frame.color = Color.white;
+            EditorUtility.SetDirty(frame); // the main menu's panel is a prefab instance in a scene: unmarked, it reverts
         }
         Transform header = settings.Find("TabHeader");
         if (header != null && header.TryGetComponent(out Image headerImage) && MetaUi.Sprite("altar") != null)
         {
             headerImage.sprite = MetaUi.Sprite("altar");
             headerImage.type = Image.Type.Sliced;
+            EditorUtility.SetDirty(headerImage);
         }
 
         SettingsTabManager tabs = settings.root.GetComponentInChildren<SettingsTabManager>(true);
@@ -204,6 +206,7 @@ public static class PauseMenuBuilder
                 if (b == null || b.image == null) continue;
                 b.image.sprite = MetaUi.Sprite("btn_paper");
                 b.image.type = Image.Type.Sliced;
+                EditorUtility.SetDirty(b.image);
             }
         }
     }

@@ -17,10 +17,11 @@ public class PlayerBow : MonoBehaviour
     private const float DrainPerBow = 6f;         // per second, for each bow out
     private const float ManaToDraw = 10f;         // the least it takes to bring a bow out
 
-    // Shots, as multiples of the punch damage (PlayerStatsManager.CurrentDamage)
+    // Shots, as multiples of the punch damage (PlayerStatsManager.DamageOf that hand)
     private const float QuickDamage = 0.6f;
-    private const float QuickCooldown = 0.35f;    // from the click (the quick draw is inside it)
-    private const float QuickDrawTime = 0.2f;     // a quick shot still pulls the string back before it's loosed...
+    // A bow drawn from a Swift gauntlet: faster quick shots, and no drawn shot (it has no heavy attack).
+    private float QuickCooldown => Swift ? 0.22f : 0.35f;    // from the click (the quick draw is inside it)
+    private float QuickDrawTime => Swift ? 0.12f : 0.2f;     // a quick shot still pulls the string back before it's loosed...
     private const float QuickDrawPull = 0.6f;     // ... this far
     private const float QuickSpeed = 38f;
     private const float ChargeSeconds = 0.9f;     // to full draw
@@ -67,8 +68,8 @@ public class PlayerBow : MonoBehaviour
 
     private float _quickStart = -1f;  // when a quick shot's draw began (-1: none under way)
 
-    private float Draw => IsCharging ? Mathf.Clamp01((Time.time - _chargeStart) / ChargeSeconds)
-                        : _quickStart >= 0f ? Mathf.Clamp01((Time.time - _quickStart) / QuickDrawTime) * QuickDrawPull : 0f;
+    private float Draw => IsCharging ? Mathf.Clamp01((PlayerClock.time - _chargeStart) / ChargeSeconds)
+                        : _quickStart >= 0f ? Mathf.Clamp01((PlayerClock.time - _quickStart) / QuickDrawTime) * QuickDrawPull : 0f;
 
     public bool IsActive => _leftOut || _rightOut;
     public bool IsCharging => _chargeStart >= 0f;
@@ -142,7 +143,7 @@ public class PlayerBow : MonoBehaviour
         if (IsActive && Time.timeScale > 0f)
         {
             int bows = (_leftOut ? 1 : 0) + (_rightOut ? 1 : 0);
-            _mana.ConsumeMana(DrainPerBow * bows * Time.deltaTime);
+            _mana.ConsumeMana(DrainPerBow * bows * PlayerClock.deltaTime);
             if (_mana.CurrentMana <= 0f) PutAway();
         }
 
@@ -153,12 +154,12 @@ public class PlayerBow : MonoBehaviour
         if (_quickStart >= 0f)
         {
             if (!armsFree) _quickStart = -1f;
-            else if (Time.time - _quickStart >= QuickDrawTime) { _quickStart = -1f; Fire(QuickDamage, QuickSpeed, false, 1f); }
+            else if (PlayerClock.time - _quickStart >= QuickDrawTime) { _quickStart = -1f; Fire(QuickDamage, QuickSpeed, false, 1f); }
         }
 
-        bool raised = armsFree && (IsCharging || _quickStart >= 0f || Time.time - _released < RaiseHold);
-        _shown = Mathf.MoveTowards(_shown, armsFree ? 1f : 0f, Time.deltaTime * 8f);
-        _layerWeight = Mathf.MoveTowards(_layerWeight, raised ? 1f : 0f, Time.deltaTime * (raised ? 9f : 4f));
+        bool raised = armsFree && (IsCharging || _quickStart >= 0f || PlayerClock.time - _released < RaiseHold);
+        _shown = Mathf.MoveTowards(_shown, armsFree ? 1f : 0f, PlayerClock.deltaTime * 8f);
+        _layerWeight = Mathf.MoveTowards(_layerWeight, raised ? 1f : 0f, PlayerClock.deltaTime * (raised ? 9f : 4f));
         if (_layer >= 0) _animator.SetLayerWeight(_layer, _layerWeight);
         if (_visual != null) _visual.SetDrawn(Draw, _shown, _layerWeight);
 
@@ -181,7 +182,7 @@ public class PlayerBow : MonoBehaviour
         {
             Vector3 aim = Camera.main.transform.forward;
             aim.y = 0f;
-            if (aim.sqrMagnitude > 0.01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(aim), 12f * Time.deltaTime);
+            if (aim.sqrMagnitude > 0.01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(aim), 12f * PlayerClock.deltaTime);
         }
     }
 
@@ -200,15 +201,16 @@ public class PlayerBow : MonoBehaviour
     // ---------------- Shooting ----------------
     public void QuickShot()
     {
-        if (!IsActive || IsCharging || _quickStart >= 0f || Time.time < _nextShot || !CanAct()) return;
-        _nextShot = Time.time + QuickCooldown;
-        _quickStart = Time.time; // loosed by Update once drawn
+        if (!IsActive || IsCharging || _quickStart >= 0f || PlayerClock.time < _nextShot || !CanAct()) return;
+        _nextShot = PlayerClock.time + QuickCooldown;
+        _quickStart = PlayerClock.time; // loosed by Update once drawn
     }
 
     public void BeginCharge()
     {
-        if (!IsActive || !CanAct() || Time.time < _nextShot) return;
-        _chargeStart = Time.time;
+        if (Swift) { QuickShot(); return; }
+        if (!IsActive || !CanAct() || PlayerClock.time < _nextShot) return;
+        _chargeStart = PlayerClock.time;
         _fullDrawCued = false;
         StopDrawSound();
         _drawSound = FMODUnity.RuntimeManager.CreateInstance(DrawSound);
@@ -224,7 +226,7 @@ public class PlayerBow : MonoBehaviour
         StopDrawSound();
         if (!IsActive || !CanAct()) return;
         if (draw < MinDraw) return; // let go too soon: the arrow is dropped, not loosed
-        _nextShot = Time.time + ChargedCooldown;
+        _nextShot = PlayerClock.time + ChargedCooldown;
         float power = Mathf.InverseLerp(MinDraw, 1f, draw);
         Fire(Mathf.Lerp(QuickDamage, ChargedMaxDamage, power), ChargedSpeed, draw >= 0.99f, 1f + draw * 0.6f);
     }
@@ -236,16 +238,45 @@ public class PlayerBow : MonoBehaviour
         ElementType element = ElementOf(left);
         HitboxController fist = left ? _combat.LeftFist : _combat.RightFist;
         AttackPassive attunement = _combat.AttunementFor(!left);
-        int damage = Mathf.Max(1, Mathf.RoundToInt(_stats.CurrentDamage * damageScale));
+        int damage = Mathf.Max(1, Mathf.RoundToInt(_stats.DamageOf(!left) * damageScale));
 
         Vector3 from = _visual != null ? _visual.Nock : transform.position + Vector3.up * 1.4f + transform.forward * 0.6f;
         Vector3 direction = Aim(from);
-        _released = Time.time;
+        _released = PlayerClock.time;
         PlayerArrow.Shoot(this, from, direction, speed, Range / speed, damage, element, Colour(element), fist, attunement, pierce, size);
 
         if (_layer >= 0) _animator.CrossFadeInFixedTime(ShootState, 0.05f, _layer); // from the carry, this raises the bow into it
         if (_visual != null) _visual.Loose();
         FMODUnity.RuntimeManager.PlayOneShot(ReleaseSound, from);
+    }
+
+    private const int RiposteArrows = 3;
+    private const float RiposteDamage = 1f, RiposteFan = 7f;
+
+    /// <summary>A Guard gauntlet with its bow out, at a parry: a volley of piercing arrows at whoever was parried, free.</summary>
+    public void Riposte(bool left, GameObject attacker)
+    {
+        if (!(left ? _leftOut : _rightOut)) return;
+        ElementType element = ElementOf(left);
+        HitboxController fist = left ? _combat.LeftFist : _combat.RightFist;
+        Vector3 from = transform.position + Vector3.up * ShoulderHeight + transform.forward * 0.7f;
+        Vector3 to = attacker != null ? Centre(attacker.transform) - from : transform.forward;
+        int damage = Mathf.Max(1, Mathf.RoundToInt(_stats.DamageOf(!left) * RiposteDamage));
+        for (int i = 0; i < RiposteArrows; i++)
+        {
+            Vector3 direction = Quaternion.AngleAxis((i - (RiposteArrows - 1) * 0.5f) * RiposteFan, Vector3.up) * to.normalized;
+            PlayerArrow.Shoot(this, from, direction, ChargedSpeed, Range / ChargedSpeed, damage, element, Colour(element), fist,
+                _combat.AttunementFor(!left), true, 1.3f);
+        }
+        FMODUnity.RuntimeManager.PlayOneShot(ReleaseSound, from);
+    }
+
+    private bool Swift => (_leftOut && Style(true) == GauntletStyle.Swift) || (_rightOut && Style(false) == GauntletStyle.Swift);
+
+    private GauntletStyle Style(bool left)
+    {
+        RunTimeGauntlet g = Gauntlet(left);
+        return g != null && g.BaseGauntlet != null ? g.BaseGauntlet.Style : GauntletStyle.Normal;
     }
 
     private void StopDrawSound()
@@ -355,7 +386,7 @@ public class PlayerBow : MonoBehaviour
     private ElementType ElementOf(bool left)
     {
         RunTimeGauntlet g = Gauntlet(left);
-        return g != null && g.BaseGauntlet != null ? g.BaseGauntlet.Element : ElementType.Physical;
+        return g != null ? g.Element : ElementType.Physical;
     }
 
     private static string SkillSound(ElementType element) =>

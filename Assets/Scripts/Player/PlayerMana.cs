@@ -53,7 +53,7 @@ public class PlayerMana : MonoBehaviour
     {
         if (_currentMana >= _maxMana) return;
 
-        _currentMana = Mathf.Min(_currentMana + _statsManager.CurrentManaRegen * Time.deltaTime, _maxMana);
+        _currentMana = Mathf.Min(_currentMana + _statsManager.CurrentManaRegen * PlayerClock.deltaTime, _maxMana);
         UpdateUI();
     }
 

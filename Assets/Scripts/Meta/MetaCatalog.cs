@@ -8,7 +8,7 @@ using UnityEngine;
 /// </summary>
 public static class MetaCatalog
 {
-    public enum PageEffect { MaxHealth, Damage, Stamina, Mana, Potions, InkGain, Fortune, Revive }
+    public enum PageEffect { MaxHealth, Damage, Stamina, Mana, Potions, InkGain, Fortune, Revive, GemPouch }
 
     public class Page
     {
@@ -30,6 +30,7 @@ public static class MetaCatalog
         new Page { Id = "inkwell",   Effect = PageEffect.InkGain,   PerRank = 0.15f, Costs = new[] { 60, 120, 200 } },
         new Page { Id = "fortune",   Effect = PageEffect.Fortune,   PerRank = 0.12f, Costs = new[] { 80, 150, 240 } },
         new Page { Id = "epilogue",  Effect = PageEffect.Revive,    PerRank = 1f,   Costs = new[] { 250, 500 } },
+        new Page { Id = "pouch",     Effect = PageEffect.GemPouch,  PerRank = 1f,   Costs = new[] { 350, 700 } },
     };
 
     /// <summary>The total a page gives at its current rank (0 if not inscribed).</summary>

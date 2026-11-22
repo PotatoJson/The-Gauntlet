@@ -7,6 +7,9 @@ using UnityEngine.UI;
 /// <summary>
 /// A yes / no question over whatever menu asked it (the pause menu's "give up this run?"): its own canvas on top, the
 /// obsidian frame, No chosen by default and Esc / B for No. It leaves pausing to the menu underneath.
+///
+/// The questions the gauntlet screens ask have panels of their own in the scenes, and their own handling of them:
+/// <see cref="Dress"/> gives those the same look.
 /// </summary>
 public class ConfirmDialog : MonoBehaviour
 {
@@ -71,6 +74,66 @@ public class ConfirmDialog : MonoBehaviour
         d._no.onClick.AddListener(() => d.Answer(false));
         go.SetActive(false);
         return d;
+    }
+
+    /// <summary>Dresses a scene's own yes / no panel (some words and two buttons, yes first) as this dialog. Once is enough.</summary>
+    public static void Dress(GameObject panel)
+    {
+        if (panel == null || panel.transform.Find("Frame") != null) return;
+        Button[] buttons = panel.GetComponentsInChildren<Button>(true);
+        if (buttons.Length < 2) return;
+
+        // The panel itself is the dimming behind it, over the whole screen; the frame goes in under its words and buttons.
+        var rect = (RectTransform)panel.transform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = Vector2.zero;
+        rect.sizeDelta = new Vector2(6000f, 4000f);
+        if (panel.TryGetComponent(out Image dim))
+        {
+            dim.sprite = null;
+            dim.color = new Color(0.03f, 0f, 0.02f, 0.72f);
+            dim.raycastTarget = true;
+        }
+        Image frame = MetaUi.Image("Frame", rect, MetaUi.Sprite("hell_frame"), new Vector2(860, 420));
+        if (frame.sprite == null) frame.color = new Color(0.1f, 0.06f, 0.07f);
+        frame.transform.SetAsFirstSibling();
+
+        foreach (TMP_Text text in panel.GetComponentsInChildren<TMP_Text>(true))
+        {
+            if (text.GetComponentInParent<Button>(true) != null) continue;
+            Seat(text.rectTransform, new Vector2(0f, 62f), new Vector2(660f, 170f));
+            Words(text, MetaUi.Parchment, 22f, 38f);
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            Seat((RectTransform)buttons[i].transform, new Vector2(i == 0 ? -165f : 165f, -105f), new Vector2(270f, 80f));
+            Image face = buttons[i].GetComponent<Image>();
+            string sprite = i == 0 ? "btn_seal" : "btn_paper";
+            face.sprite = MetaUi.Sprite(sprite);
+            face.type = face.sprite != null && face.sprite.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
+            face.color = face.sprite != null ? Color.white : MetaUi.Blood;
+            MetaUi.Skin(buttons[i], face, sprite);
+            foreach (TMP_Text label in buttons[i].GetComponentsInChildren<TMP_Text>(true))
+                Words(label, i == 0 || face.sprite == null ? MetaUi.Parchment : MetaUi.InkBrown, 16f, 30f);
+        }
+    }
+
+    private static void Seat(RectTransform rect, Vector2 at, Vector2 size)
+    {
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = at;
+        rect.sizeDelta = size;
+        rect.localScale = Vector3.one;
+    }
+
+    private static void Words(TMP_Text text, Color color, float min, float max)
+    {
+        text.color = color;
+        text.alignment = TextAlignmentOptions.Center;
+        text.enableAutoSizing = true;
+        text.fontSizeMin = min;
+        text.fontSizeMax = max;
+        text.margin = new Vector4(12f, 4f, 12f, 4f);
     }
 
     private void Answer(bool yes)

@@ -13,6 +13,12 @@ public class GauntletData : BaseItemData
     public GauntletRarity Rarity;
     public ElementType Element;
 
+    [Tooltip("Worn on either hand, it changes how the player fights")]
+    public GauntletStyle Style;
+
+    /// <summary>What its texts are filed under: Meta_Gauntlet_(this), Meta_GauntletDesc_(this).</summary>
+    public string Key => Style != GauntletStyle.Normal ? Style.ToString() : Element.ToString();
+
     [Header("Inherent Passives in Gauntlets")]
     [Tooltip("These buffs/debuffs ONLY apply if this gauntlet is in the Primary Slot")]
     public List<GemModifier> InherentPassives = new List<GemModifier>();

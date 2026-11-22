@@ -286,6 +286,9 @@ public class GauntletHandRig : MonoBehaviour
     private Color GlowColor()
     {
         GauntletManager manager = GetComponent<GauntletManager>();
+        GauntletStyle style = manager != null && manager.LinkedGauntletData != null ? manager.LinkedGauntletData.Style : GauntletStyle.Normal;
+        if (style == GauntletStyle.Guard) return new Color32(0xFF, 0xD8, 0x72, 0xFF);
+        if (style == GauntletStyle.Swift) return new Color32(0xFF, 0x4A, 0x6A, 0xFF);
         ElementType element = manager != null && manager.LinkedGauntletData != null ? manager.LinkedGauntletData.Element : ElementType.Physical;
 
         switch (element)

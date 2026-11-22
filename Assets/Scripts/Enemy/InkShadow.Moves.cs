@@ -291,9 +291,9 @@ public partial class InkShadow
         Transform claw = animator.GetBoneTransform(HumanBodyBones.LeftHand);
         PlayerMovement movement = player != null ? player.GetComponent<PlayerMovement>() : null;
         Vector3 gap = player != null && claw != null ? player.position - claw.position : Vector3.one * 99f;
-        bool rolling = movement != null && movement.IsInvincibleViaRoll;
+        bool outOfReach = Mathf.Abs(gap.y) > 2f || new Vector2(gap.x, gap.z).magnitude > grabReach;
 
-        if (rolling || Mathf.Abs(gap.y) > 2f || new Vector2(gap.x, gap.z).magnitude > grabReach)
+        if (outOfReach || (movement != null && movement.Evades(gameObject)))
         {
             StartCoroutine(GrabMissed());
             return;

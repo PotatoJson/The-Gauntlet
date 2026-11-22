@@ -7,9 +7,9 @@ public class PhysicalProjectile : BaseSkillProjectile
     public int MaxPierces = 2;
     [Header("Shockwave Specifics")]
     [Tooltip("Visual effect to spawn when slicing through an enemy")]
-    public GameObject PierceVFX; 
+    public GameObject PierceVFX;
 
-    private HashSet<GameObject> _alreadyHit = new HashSet<GameObject>();
+    private HashSet<BaseEnemy> _alreadyHit = new HashSet<BaseEnemy>();
 
     protected override void OnTriggerEnter(Collider other)
     {
@@ -17,10 +17,9 @@ public class PhysicalProjectile : BaseSkillProjectile
 
         if (other.TryGetComponent<BaseEnemy>(out BaseEnemy enemyScript))
         {
-            GameObject enemyRoot = other.transform.root.gameObject;
-            if (_alreadyHit.Add(enemyRoot))
+            if (!enemyScript.IsDead() && _alreadyHit.Add(enemyScript))
             {
-                enemyScript.TakeDamage(_calculatedDamage);
+                Hit(enemyScript, _calculatedDamage, ElementReactions.SkillHits);
                 _pierceCount++;
 
                 if(_pierceCount >= MaxPierces)

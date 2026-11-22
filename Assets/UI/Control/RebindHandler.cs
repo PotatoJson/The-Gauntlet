@@ -21,9 +21,11 @@ public class RebindHandler : MonoBehaviour
     private InputActionRebindingExtensions.RebindingOperation _rebindOperation;
     private string _oldOverridePath;
 
+    private void OnEnable() => RefreshDisplay(); // the language may have changed since
+
     private void Start()
     {
-        RefreshDisplay();
+        LocalizedFontAsset.Add(bindingText);
         rebindButton.onClick.AddListener(StartRebind);
     }
 
@@ -60,12 +62,12 @@ public class RebindHandler : MonoBehaviour
             // 1. Device Validation
             if (useGamepad && !isGamepadInput)
             {
-                RejectRebind("Please use a <b>Controller</b> to bind this action.");
+                RejectRebind(MetaUi.L("Meta_Rebind_NeedPad"));
                 return;
             }
             else if (!useGamepad && !isKeyboardInput)
             {
-                RejectRebind("Please use a <b>Keyboard</b> or <b>Mouse</b> to bind this action.");
+                RejectRebind(MetaUi.L("Meta_Rebind_NeedKeys"));
                 return;
             }
 
@@ -130,6 +132,6 @@ public class RebindHandler : MonoBehaviour
 
     private void RefreshDisplay()
     {
-        bindingText.text = inputAction.action.GetBindingDisplayString(bindingIndex);
+        bindingText.text = InputHelper.KeyName(inputAction.action.GetBindingDisplayString(bindingIndex));
     }
 }

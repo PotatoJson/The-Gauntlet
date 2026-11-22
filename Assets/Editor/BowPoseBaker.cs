@@ -145,7 +145,7 @@ public static class BowPoseBaker
 
     private static readonly Dictionary<string, AnimationClip> Clips = new Dictionary<string, AnimationClip>();
 
-    private static void Sample(Animator animator, string clipName, float time)
+    internal static void Sample(Animator animator, string clipName, float time)
     {
         if (!Clips.TryGetValue(clipName, out AnimationClip clip) || clip == null)
         {
@@ -164,7 +164,7 @@ public static class BowPoseBaker
     }
 
     // Two-bone IK: the end on the target, the middle joint bent towards the hint. The end keeps its local rotation.
-    private static void Solve(Transform upper, Transform lower, Transform end, Vector3 target, Vector3 hint)
+    internal static void Solve(Transform upper, Transform lower, Transform end, Vector3 target, Vector3 hint)
     {
         Vector3 root = upper.position;
         float a = Vector3.Distance(root, lower.position), b = Vector3.Distance(lower.position, end.position);
@@ -207,7 +207,7 @@ public static class BowPoseBaker
         return part.Length == 4 ? hand + part[2] + " " + part[3] : hand + part[2];
     }
 
-    private static void Write(string path, List<(float time, HumanPose pose)> keys)
+    internal static void Write(string path, List<(float time, HumanPose pose)> keys)
     {
         var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
         if (clip == null) { clip = new AnimationClip(); AssetDatabase.CreateAsset(clip, path); }

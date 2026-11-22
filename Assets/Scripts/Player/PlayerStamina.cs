@@ -61,11 +61,11 @@ public class PlayerStamina : MonoBehaviour
         {
             if (_regenTimer > 0)
             {
-                _regenTimer -= Time.deltaTime;
+                _regenTimer -= PlayerClock.deltaTime;
             }
             else if(_statsManager != null)
             {
-                _currentStamina += _statsManager.CurrentStaminaRegen * Time.deltaTime;
+                _currentStamina += _statsManager.CurrentStaminaRegen * PlayerClock.deltaTime;
                 _currentStamina = Mathf.Min(_currentStamina, _maxStamina);
                 UpdateUI();
             }

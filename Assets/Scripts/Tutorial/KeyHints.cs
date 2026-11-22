@@ -16,7 +16,7 @@ public class KeyHints : MonoBehaviour
     /// <summary>One line of the panel. Move = the four movement keys as a cross.</summary>
     public struct Row
     {
-        public string Action; // an action in the Player map, or "Move"
+        public string Action; // an action in the Player map (or two together, "A+B"), or "Move"
         public string Label;  // already translated
     }
 
@@ -32,6 +32,8 @@ public class KeyHints : MonoBehaviour
     private RectTransform _panel;
     private TMP_Text[] _labels = new TMP_Text[0];
     private Image[][] _caps = new Image[0][];
+
+    public static bool Showing => _instance != null && _instance._group.alpha > 0.01f;
 
     /// <summary>Replaces whatever hint is up with these rows.</summary>
     public static void Show(params Row[] rows)
@@ -115,7 +117,7 @@ public class KeyHints : MonoBehaviour
 
         bool cross = row.Action == "Move" && !InputHelper.IsGamepadLastUsed();
         if (string.IsNullOrEmpty(row.Action)) _caps[index] = new Image[0]; // words only
-        else _caps[index] = cross ? MoveCross(line) : new[] { KeyCap(line, InputHelper.GetBindingString(row.Action)) };
+        else _caps[index] = cross ? MoveCross(line) : System.Array.ConvertAll(row.Action.Split('+'), a => KeyCap(line, InputHelper.GetBindingString(a)));
 
         TMP_Text label = Label(line, row.Label, 34f);
         _labels[index] = label;
@@ -161,7 +163,7 @@ public class KeyHints : MonoBehaviour
         {
             InputBinding binding = move.bindings[i];
             if (binding.isPartOfComposite && binding.name == part && binding.effectivePath.Contains("<Keyboard>"))
-                return move.GetBindingDisplayString(i);
+                return InputHelper.KeyName(move.GetBindingDisplayString(i));
         }
         return fallback;
     }

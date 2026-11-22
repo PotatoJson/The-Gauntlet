@@ -135,6 +135,9 @@ public class RunTracker : MonoBehaviour
         seconds = Time.time - _started, inkRemainder = _inkRemainder,
     };
 
+    /// <summary>Drops the run without recording it (New Game erased the game it belonged to).</summary>
+    public void Forget() => Active = false;
+
     /// <summary>Picks a saved run back up: without this, a resume started it over (revives refilled, the
     /// accessory's one pick re-armed, the rooms before the quit lost to its rank).</summary>
     public void Restore(RunSnapshot s)

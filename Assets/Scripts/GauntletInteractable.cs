@@ -47,13 +47,8 @@ public class GauntletInteractable : MonoBehaviour
             InteractionPrompt.SetActive(false);
         }
 
-        _promptText = InteractionPrompt.GetComponentInChildren<TMP_Text>();
-        if (_promptText != null)
-        {
-            // Fetch the dynamic binding string (e.g., "F" or "Button South")
-            string binding = _interactAction.GetBindingDisplayString();
-            _promptText.text = $"Press {binding} to Interact";
-        }
+        if (InteractionPrompt != null) _promptText = InteractionPrompt.GetComponentInChildren<TMP_Text>(true);
+        UpdatePromptText();
 
         GameObject player = GameObject.FindGameObjectWithTag("Player");
         if (player != null) _playerTransform = player.transform;
@@ -192,37 +187,7 @@ public class GauntletInteractable : MonoBehaviour
 
     private void UpdatePromptText()
     {
-        if (InteractionPrompt == null || _interactAction == null) return;
-
-        TMP_Text promptText = InteractionPrompt.GetComponentInChildren<TMP_Text>();
-        if (promptText == null) return;
-
-        // 1. Detect which device the player is currently using based on recent activity
-        bool isGamepad = Gamepad.current != null && 
-                        (Keyboard.current == null || Gamepad.current.lastUpdateTime > Keyboard.current.lastUpdateTime);
-
-        string displayString = "Interact"; // Fallback text
-
-        // 2. Loop through all bindings for this action to find the right one
-        for (int i = 0; i < _interactAction.bindings.Count; i++)
-        {
-            var binding = _interactAction.bindings[i];
-            
-            // Skip composites (like WASD folders), we only want the actual buttons
-            if (binding.isComposite) continue;
-
-            bool isGamepadBinding = binding.effectivePath.Contains("<Gamepad>");
-            bool isKeyboardBinding = binding.effectivePath.Contains("<Keyboard>") || binding.effectivePath.Contains("<Mouse>");
-
-            // 3. If the binding matches the device they are holding, grab the text!
-            if ((isGamepad && isGamepadBinding) || (!isGamepad && isKeyboardBinding))
-            {
-                // DisplayStringOptions.DontIncludeInteractions is the magic command that deletes the word "Hold"!
-                displayString = _interactAction.GetBindingDisplayString(i, InputBinding.DisplayStringOptions.DontIncludeInteractions);
-                break;
-            }
-        }
-
-        promptText.text = $"Press {displayString} to Interact";
+        if (_promptText != null && _interactAction != null)
+            _promptText.text = MetaUi.L("Meta_Prompt_Interact", ShrineInteractable.InteractKey(_interactAction));
     }
 }

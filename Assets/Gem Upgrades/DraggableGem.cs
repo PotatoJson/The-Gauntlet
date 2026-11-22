@@ -338,7 +338,8 @@ public class DraggableGem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
                 Transform sourceSlot = dropped.parentAfterDrag;
                 bool fromGauntlet = GemSwapFx.IsGauntletSlot(sourceSlot);
                 bool compatible = dropped.LinkedGemData != null && LinkedGemData != null &&
-                                  dropped.LinkedGemData.gemType == LinkedGemData.gemType;
+                                  dropped.LinkedGemData.gemType == LinkedGemData.gemType &&
+                                  GemSwapFx.Fits(dropped, transform.parent) && GemSwapFx.Fits(this, sourceSlot);
 
                 if (fromGauntlet && compatible)
                 {

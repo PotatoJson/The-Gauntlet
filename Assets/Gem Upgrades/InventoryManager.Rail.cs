@@ -71,15 +71,17 @@ public partial class InventoryManager
     }
 
     // The gauntlet's display name, from the existing translated names where there are some.
-    private static string GauntletLabel(GauntletData data)
+    public static string GauntletLabel(GauntletData data)
     {
         if (data == null) return Loc("Gauntlet Basic Name", "Gauntlet");
+        if (data.Style != GauntletStyle.Normal) return MetaUi.L("Meta_" + data.Style + "Gauntlet");
 
         string key = null;
         switch (data.Element)
         {
             case ElementType.Fire: key = "firegauntlet"; break;
             case ElementType.Earth: key = "earthgauntlet"; break;
+            case ElementType.Ice: return MetaUi.L("Meta_IceGauntlet");
             case ElementType.Lightning: key = "lightninggauntlet"; break;
             case ElementType.Wind: key = "windgauntlet"; break;
         }
@@ -87,6 +89,41 @@ public partial class InventoryManager
         if (key != null) return Loc(key, data.Name);
         return string.IsNullOrEmpty(data.Name) ? Loc("Gauntlet Basic Name", "Gauntlet") : data.Name;
     }
+
+    // Guard takes the roll's button, and Swift is its quick step: the two are never worn together.
+    public static bool Clash(GauntletStyle a, GauntletStyle b) =>
+        (a == GauntletStyle.Guard && b == GauntletStyle.Swift) || (a == GauntletStyle.Swift && b == GauntletStyle.Guard);
+
+    public static GauntletData DataOf(GameObject gauntletPrefab)
+    {
+        GauntletManager manager = gauntletPrefab != null ? gauntletPrefab.GetComponentInChildren<GauntletManager>(true) : null;
+        return manager != null ? manager.LinkedGauntletData : null;
+    }
+
+    private static bool Clash(GameObject a, GameObject b)
+    {
+        GauntletData x = DataOf(a), y = DataOf(b);
+        return x != null && y != null && Clash(x.Style, y.Style);
+    }
+
+    /// <summary>Whether this gauntlet can be worn at all beside what's kept: not if it clashes with both.</summary>
+    public bool CanWear(GameObject gauntletPrefab) => !Clash(gauntletPrefab, activePrimaryPrefab) || !Clash(gauntletPrefab, activeSecondaryPrefab);
+
+    // Whether the waiting gauntlet may take this hand: not if what stays on the other one clashes with it.
+    private bool CanReplace(bool primary) => !Clash(_pendingGauntletPrefab, primary ? activeSecondaryPrefab : activePrimaryPrefab);
+
+    private static Color ItemColor(GauntletData data)
+    {
+        if (data == null) return ElementColor(ElementType.Physical);
+        if (data.Style == GauntletStyle.Guard) return new Color32(0x6E, 0x55, 0xA8, 0xFF);
+        if (data.Style == GauntletStyle.Swift) return new Color32(0xB0, 0x2A, 0x48, 0xFF);
+        return ElementColor(data.Element);
+    }
+
+    public static string RarityLabel(GauntletRarity rarity) =>
+        rarity == GauntletRarity.Rare ? Loc("Gauntlet Rarity Rare", "Rare")
+        : rarity == GauntletRarity.UltraRare ? Loc("Gauntlet Rarity Ultra", "Ultra rare")
+        : Loc("Gauntlet Rarity Common", "Common");
 
     private static void Place(RectTransform rt, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 position, Vector2 size)
     {
@@ -192,6 +229,7 @@ public partial class InventoryManager
 
         _railPrimary = BuildRailCard(rail, "Card Primary", CardHeight * 0.5f, true);
         _railSecondary = BuildRailCard(rail, "Card Secondary", -CardHeight * 0.5f, false);
+        BuildPouch();
     }
 
     private RailCard BuildRailCard(RectTransform rail, string name, float y, bool primary)
@@ -303,6 +341,7 @@ public partial class InventoryManager
             _railHeader.gameObject.SetActive(_isReplaceUIPending);
             if (_isReplaceUIPending) _railHeader.text = _swapNotice;
         }
+        RefreshPouch();
 
         RefreshRailPips();
         RefreshSwapBar();
@@ -541,7 +580,7 @@ public partial class InventoryManager
 
         _swapNotice = _noticeEvent != null ? _noticeEvent.StringReference.GetLocalizedString() : "";
 
-        if (replaceGauntletBtn != null) replaceGauntletBtn.interactable = true;
+        if (replaceGauntletBtn != null) replaceGauntletBtn.interactable = CanReplace(_isDisplayingPrimary);
         if (replaceDiscardBtn != null) replaceDiscardBtn.interactable = true;
 
         RefreshSwapBar();
@@ -618,20 +657,20 @@ public partial class InventoryManager
         int oldDamage = current != null && current.LinkedGauntletData != null ? current.LinkedGauntletData.Damage : 0;
 
         _barName.text = GauntletLabel(data);
-        _barIcon.color = ElementColor(data != null ? data.Element : ElementType.Physical);
+        _barIcon.color = ItemColor(data);
 
         switch (_pendingGauntletRarity)
         {
             case GauntletRarity.Rare:
-                _barRarity.text = Loc("Gauntlet Rarity Rare", "Rare");
+                _barRarity.text = RarityLabel(GauntletRarity.Rare);
                 _barRarityBg.color = new Color32(0x4F, 0xA3, 0xE0, 0xFF);
                 break;
             case GauntletRarity.UltraRare:
-                _barRarity.text = Loc("Gauntlet Rarity Ultra", "Ultra rare");
+                _barRarity.text = RarityLabel(GauntletRarity.UltraRare);
                 _barRarityBg.color = Gold;
                 break;
             default:
-                _barRarity.text = Loc("Gauntlet Rarity Common", "Common");
+                _barRarity.text = RarityLabel(GauntletRarity.Common);
                 _barRarityBg.color = new Color32(0xBF, 0xB8, 0xA0, 0xFF);
                 break;
         }
