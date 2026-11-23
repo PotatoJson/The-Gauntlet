@@ -157,8 +157,11 @@ public static class ElementReactions
         if (reaction != ElementReaction.None && Time.time >= mark.CooldownUntil)
         {
             HellFx.ElementHit(at, 0.4f + 0.3f * hits, PlayerBow.Colour(element));
+            bool passed = mark.Passed;
             if (mark.Build(right, element, other, hits, damage, attunement, detonates, out float built, out AttackPassive otherGem))
             {
+                if (attunement.Twin) SteamAchievements.Unlock(SteamAchievements.TwinStrike);
+                if (passed) SteamAchievements.Unlock(SteamAchievements.ChainReaction);
                 mark.CooldownUntil = Time.time + CooldownSeconds;
                 Trigger(reaction, enemy, Mathf.Max(5f, built), Power(otherGem, attunement) * (1f + CatalystPerJab * catalyst), fist,
                     other == ElementType.Earth ? element : other, element);
@@ -202,6 +205,7 @@ public static class ElementReactions
         ReactionPopup.Show(at + Vector3.up * 1.4f, Name(reaction), colour, Mathf.Lerp(0.75f, 1.4f, Mathf.InverseLerp(BasePower, MaxPower, power)));
 
         float hit = built * power; // every damage and burn below scales with the strength
+        Seen(reaction);
         float timeScale = Mathf.Clamp(power, MinTimeScale, MaxTimeScale);
         ReactionVfx fx = ReactionVfx.Instance;
         Vector3 feet = target.transform.position;
@@ -298,6 +302,17 @@ public static class ElementReactions
         }
     }
 
+    // Each reaction, the first time it's ever set off; all seven is an achievement.
+    private static void Seen(ElementReaction reaction)
+    {
+        string flag = "Reaction_" + reaction;
+        if (MetaProgress.Flag(flag)) return;
+        MetaProgress.SetFlag(flag);
+        foreach (ElementReaction each in System.Enum.GetValues(typeof(ElementReaction)))
+            if (each != ElementReaction.None && !MetaProgress.Flag("Reaction_" + each)) return;
+        SteamAchievements.Unlock(SteamAchievements.Elementalist);
+    }
+
     private static void Kick(float amount)
     {
         if (PlayerCamera.Instance != null) PlayerCamera.Instance.Kick(Vector3.up, amount);
@@ -369,6 +384,8 @@ public class ElementMark : MonoBehaviour
     /// <summary>The two being built up (or none), in the order they were met.</summary>
     public readonly List<Meter> Meters = new List<Meter>();
     public ElementReactions.Rule Rule { get; private set; }
+    /// <summary>Some of what's built up came from an enemy that died with it.</summary>
+    public bool Passed;
     public float CooldownUntil;
     private BaseEnemy _enemy;
     private bool _passed;
@@ -426,6 +443,7 @@ public class ElementMark : MonoBehaviour
         if (!Primed || !(Rule.Auto || detonates)) return false;
         built = mine.Damage + theirs.Damage;
         Meters.Clear();
+        Passed = false;
         Reactions++;
         return true;
     }
@@ -442,6 +460,7 @@ public class ElementMark : MonoBehaviour
     public void TakeOn(List<Meter> passed)
     {
         if (passed.Count != 2 || Meters.Exists(m => !passed.Exists(p => p.Element == m.Element))) return;
+        Passed = true;
         foreach (Meter from in passed)
         {
             Meter mine = Of(from.Element), other = Of(passed.Find(p => p != from).Element);

@@ -5,7 +5,8 @@ using UnityEngine.UI;
 /// <summary>
 /// The gem card's look: the dark iron frame of the hell screens, the gem in a slot of its own, its name, tier and kind beside
 /// it, and under an ember line the whole description, which shrinks before it would ever spill out. Built over the scene's
-/// own card, so whatever fills that in (this screen, the reward board) fills this in.
+/// own card, so whatever fills that in (this screen, the reward board) fills this in. Baked into the Canvas prefab with the
+/// rest of the screen (Tools > UI > Bake Character Screen); where it hasn't been, it's built here at runtime.
 /// </summary>
 public partial class InventoryManager
 {
@@ -19,6 +20,13 @@ public partial class InventoryManager
     private void BuildGemCard()
     {
         if (_cardFrame != null || descriptionBoxAnchor == null || detailNameText == null) return;
+        Transform baked = descriptionBoxAnchor.transform.Find("Icon Frame");
+        if (baked != null)
+        {
+            _cardFrame = (RectTransform)baked;
+            _cardLine = (RectTransform)descriptionBoxAnchor.transform.Find("Ember Line");
+            return;
+        }
 
         Image back = descriptionBoxAnchor.GetComponent<Image>();
         if (back != null)
@@ -40,6 +48,7 @@ public partial class InventoryManager
         Style(detailNameText, 18f, 34f, TextAlignmentOptions.MidlineLeft, CardName, TextWrappingModes.Normal);
         Style(detailTierText, 13f, 20f, TextAlignmentOptions.TopLeft, CardWords, TextWrappingModes.NoWrap);
         Style(detailDescriptionText, 16f, 25f, TextAlignmentOptions.TopLeft, CardWords, TextWrappingModes.Normal);
+        PlaceDescriptionCard(); // where it stands in game, so the baked card looks right in the editor too
     }
 
     private static void Style(TMP_Text text, float min, float max, TextAlignmentOptions align, Color color, TextWrappingModes wrap)

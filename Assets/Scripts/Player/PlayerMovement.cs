@@ -95,7 +95,7 @@ public class PlayerMovement : MonoBehaviour
     private const float StepSeconds = 0.28f;
     private const float StepSpeed = 23f;
     private const float StepIFrames = 0.22f;
-    private const float StepCooldown = 0.08f;
+    private const float StepCooldown = 0.3f;
     private const float StepStaminaCost = 9f;
     private bool _stepping;   // the roll under way is a quick step
     private PlayerStatsManager _stats;

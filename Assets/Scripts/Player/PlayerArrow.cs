@@ -10,6 +10,7 @@ using UnityEngine;
 public class PlayerArrow : MonoBehaviour
 {
     private const float Radius = 0.25f;
+    private const float LongShot = 20f; // a kill from this far away is an achievement
     private const string HitSound = "event:/Bow/Arrow_Hit";
 
     private MonoBehaviour _runner;     // the bow: chain lightning and the like run on it, not on this short-lived arrow
@@ -136,6 +137,8 @@ public class PlayerArrow : MonoBehaviour
         try { enemy.TakeDamage(_damage); }
         finally { HitFeel.InMelee = false; }
         HitFeel.EnemyHit(enemy, enemy.IsDead() ? HitStrength.Kill : _pierce ? HitStrength.Heavy : HitStrength.Light);
+        if (enemy.IsDead() && _fist != null && Vector3.Distance(_fist.transform.position, enemy.transform.position) >= LongShot)
+            SteamAchievements.Unlock(SteamAchievements.LongShot);
         FMODUnity.RuntimeManager.PlayOneShot(HitSound, at);
 
         // As if the gauntlet that shot it had punched: its Attunement, and its half of a reaction.

@@ -31,10 +31,12 @@ public class EnemyHealthBar : MonoBehaviour
     private float hideTimer;
     private bool isVisible;
     private CanvasGroup canvasGroup;
+    private Vector3 baseScale; // as built; the Health Bar Size setting multiplies it (UiSize)
 
     private void Awake()
     {
         enemy = GetComponentInParent<BaseEnemy>();
+        baseScale = transform.localScale;
 
         if (canvas == null)
             canvas = GetComponent<Canvas>();
@@ -113,6 +115,7 @@ public class EnemyHealthBar : MonoBehaviour
 
         // Update local position (stays relative to parent enemy)
         transform.localPosition = offset;
+        transform.localScale = baseScale * UiSize.Scale(UiSize.Kind.HealthBar);
 
         // Billboard - face camera
         if (alwaysFaceCamera && cameraTransform != null)

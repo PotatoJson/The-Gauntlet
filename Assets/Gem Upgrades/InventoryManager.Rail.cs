@@ -11,8 +11,9 @@ using UnityEngine.UI;
 /// The rail replaces the old blank bookmark in the corner: two cards, one per gauntlet, each showing its name, its
 /// element and how many sockets are filled, so it is obvious from the first glance that there are two gauntlets and
 /// which one is on screen. While a new gauntlet is waiting to be placed, the cards turn into "Will be replaced" and
-/// "Keep", and a bar along the bottom shows what is coming in and how it compares. Everything is built from code (the
-/// scene's own art is reused where it exists), so there is nothing to wire up in the inspector.
+/// "Keep", and a bar along the bottom shows what is coming in and how it compares. It's built ahead of time into the Canvas
+/// prefab (Tools > UI > Bake Character Screen), so it can be seen and moved in the editor; this code finds it by name. A
+/// screen that hasn't been baked still builds it all at runtime.
 ///
 /// All motion runs on unscaled time (the screen pauses the game) and is skipped when the "ReduceMotion" setting is on.
 /// </summary>
@@ -182,6 +183,7 @@ public partial class InventoryManager
         public Image[] pipBorder = new Image[5];
         public Image skillFill, skillBorder;
         public bool active;
+        public float baseX; // where it stands when it's neither the active one nor sliding in
     }
 
     private const float CardWidth = 330f, CardHeight = 112f, ActiveShift = -12f, Slant = 36f;
@@ -202,6 +204,17 @@ public partial class InventoryManager
 
         // The old switch button stays as the rail's container: it is the controller's stop in the header loop.
         var rail = (RectTransform)switchGauntletButton.transform;
+        if (gauntletTitleText != null && gauntletTitleText.transform.parent is RectTransform title)
+        {
+            _titleHolder = title;
+            _titleHolderBase = title.anchoredPosition;
+        }
+        if (BindRail(rail))
+        {
+            BuildPouch();
+            return;
+        }
+
         var hover = rail.GetComponent<UIHoverSpriteToggle>();
         if (hover != null) hover.enabled = false;
 
@@ -216,12 +229,6 @@ public partial class InventoryManager
         Transform brackets = rail.Find("Selection_Brackets");
         if (brackets != null) ((RectTransform)brackets).sizeDelta = rail.sizeDelta + new Vector2(16f, 16f);
 
-        if (gauntletTitleText != null && gauntletTitleText.transform.parent is RectTransform holder)
-        {
-            _titleHolder = holder;
-            _titleHolderBase = holder.anchoredPosition;
-        }
-
         _railHeader = MakeText(rail, "Rail Header", 12f, 20f, TextAlignmentOptions.Center, Ink);
         Place(_railHeader.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -140f), new Vector2(CardWidth, 44f));
         _railHeader.textWrappingMode = TextWrappingModes.Normal;
@@ -230,6 +237,42 @@ public partial class InventoryManager
         _railPrimary = BuildRailCard(rail, "Card Primary", CardHeight * 0.5f, true);
         _railSecondary = BuildRailCard(rail, "Card Secondary", -CardHeight * 0.5f, false);
         BuildPouch();
+    }
+
+    // ---- Baked into the prefab: found, not made.
+    private bool BindRail(RectTransform rail)
+    {
+        Transform primary = rail.Find("Card Primary"), secondary = rail.Find("Card Secondary");
+        if (primary == null || secondary == null) return false;
+        _railPrimary = BindRailCard(primary, true);
+        _railSecondary = BindRailCard(secondary, false);
+        foreach (TMP_Text text in GetComponentsInChildren<TMP_Text>(true))
+            if (text.name == "Rail Header") _railHeader = text;
+        return true;
+    }
+
+    private RailCard BindRailCard(Transform root, bool primary)
+    {
+        var card = new RailCard { primary = primary, root = (RectTransform)root, baseX = ((RectTransform)root).anchoredPosition.x };
+        card.group = root.GetComponent<CanvasGroup>();
+        card.bg = root.GetComponent<SlantedPanel>();
+        card.frame = root.GetComponent<Outline>();
+        card.edge = root.Find("Edge").GetComponent<SlantedPanel>();
+        card.title = root.Find("Title").GetComponent<TMP_Text>();
+        card.sub = root.Find("Sub").GetComponent<TMP_Text>();
+        card.tag = root.Find("Tag").GetComponent<TMP_Text>();
+        card.pipRow = root.Find("Sockets").gameObject;
+        for (int i = 0; i < 5; i++)
+        {
+            Transform pip = card.pipRow.transform.Find($"Pip {i + 1}");
+            card.pipBorder[i] = pip.GetComponent<Image>();
+            card.pipFill[i] = pip.Find("Fill").GetComponent<Image>();
+        }
+        Transform skill = card.pipRow.transform.Find("Skill Pip");
+        card.skillBorder = skill.GetComponent<Image>();
+        card.skillFill = skill.Find("Fill").GetComponent<Image>();
+        root.GetComponent<Button>().onClick.AddListener(() => ShowGauntlet(primary));
+        return card;
     }
 
     private RailCard BuildRailCard(RectTransform rail, string name, float y, bool primary)
@@ -397,7 +440,7 @@ public partial class InventoryManager
             card.bg.color = bg;
             card.edge.color = edge;
             card.edge.stripWidth = edgeWidth;
-            card.root.anchoredPosition = new Vector2(x, card.root.anchoredPosition.y);
+            card.root.anchoredPosition = new Vector2(card.baseX + x, card.root.anchoredPosition.y);
             card.root.localScale = Vector3.one * scale;
             return;
         }
@@ -405,7 +448,7 @@ public partial class InventoryManager
         card.bg.DOColor(bg, 0.15f).SetUpdate(true).SetLink(card.bg.gameObject);
         card.edge.DOColor(edge, 0.15f).SetUpdate(true).SetLink(card.edge.gameObject);
         DOTween.To(() => card.edge.stripWidth, v => card.edge.stripWidth = v, edgeWidth, 0.2f).SetEase(Ease.OutBack).SetUpdate(true).SetTarget(card.edge).SetLink(card.edge.gameObject);
-        card.root.DOAnchorPosX(x, 0.24f).SetEase(Ease.OutBack, 1.8f).SetUpdate(true).SetLink(card.root.gameObject);
+        card.root.DOAnchorPosX(card.baseX + x, 0.24f).SetEase(Ease.OutBack, 1.8f).SetUpdate(true).SetLink(card.root.gameObject);
 
         // The card that just took over pops up a little; the other settles back.
         if (active && !wasActive) card.root.localScale = Vector3.one * 1.1f;
@@ -484,6 +527,7 @@ public partial class InventoryManager
     private const float BarHeight = 140f;
 
     private RectTransform _bar;
+    private Vector2 _barRest = new Vector2(-371f, BarRestY); // where it stands while it's up
     private Image _barIcon, _barRarityBg;
     private TMP_Text _barRarity, _barName, _barStats;
     private LocalizeStringEvent _noticeEvent;
@@ -495,6 +539,20 @@ public partial class InventoryManager
         if (_bar != null || replaceGauntletPanel == null) return;
 
         var panel = (RectTransform)replaceGauntletPanel.transform;
+        Transform baked = panel.Find("Swap Bar");
+        if (baked != null)
+        {
+            _bar = (RectTransform)baked;
+            _barRest = _bar.anchoredPosition;
+            Transform paper = panel.Find("background");
+            if (paper != null) _noticeEvent = paper.GetComponentInChildren<LocalizeStringEvent>(true);
+            _barIcon = _bar.Find("Icon Frame/Icon").GetComponent<Image>();
+            _barRarityBg = _bar.Find("Rarity Tag").GetComponent<Image>();
+            _barRarity = _barRarityBg.transform.Find("Rarity").GetComponent<TMP_Text>();
+            _barName = _bar.Find("Name").GetComponent<TMP_Text>();
+            _barStats = _bar.Find("Stats").GetComponent<TMP_Text>();
+            return;
+        }
 
         // The old paper note says "Gauntlet slots full! Choose one to replace.": keep its words for the rail, hide the paper.
         Transform note = panel.Find("background");
@@ -588,13 +646,13 @@ public partial class InventoryManager
         _barTween?.Kill();
         if (GauntletScreenFx.ReduceMotion)
         {
-            _bar.anchoredPosition = new Vector2(-371f, BarRestY);
+            _bar.anchoredPosition = _barRest;
             return;
         }
 
         // Rises from below the edge of the screen with a little overshoot.
-        _bar.anchoredPosition = new Vector2(-371f, BarRestY - 180f);
-        _barTween = _bar.DOAnchorPosY(BarRestY, 0.4f).SetEase(Ease.OutBack, 1.2f).SetUpdate(true).SetLink(_bar.gameObject);
+        _bar.anchoredPosition = _barRest + new Vector2(0f, -180f);
+        _barTween = _bar.DOAnchorPosY(_barRest.y, 0.4f).SetEase(Ease.OutBack, 1.2f).SetUpdate(true).SetLink(_bar.gameObject);
     }
 
     /// <summary>Slides the bar away, then switches the overlay off. The buttons stop answering at once so nothing fires twice.</summary>
@@ -612,7 +670,7 @@ public partial class InventoryManager
             return;
         }
 
-        _barTween = _bar.DOAnchorPosY(BarRestY - 180f, 0.24f).SetEase(Ease.InQuad).SetUpdate(true).SetLink(_bar.gameObject)
+        _barTween = _bar.DOAnchorPosY(_barRest.y - 180f, 0.24f).SetEase(Ease.InQuad).SetUpdate(true).SetLink(_bar.gameObject)
             .OnComplete(() =>
             {
                 if (!_isReplaceUIPending && replaceGauntletPanel != null) replaceGauntletPanel.SetActive(false);
@@ -696,7 +754,7 @@ public partial class InventoryManager
         {
             if (card == null) continue;
             card.group.alpha = 1f;
-            card.root.anchoredPosition = new Vector2(card.active ? ActiveShift : 0f, card.root.anchoredPosition.y);
+            card.root.anchoredPosition = new Vector2(card.baseX + (card.active ? ActiveShift : 0f), card.root.anchoredPosition.y);
         }
 
         if (primaryGauntlet != null) primaryGauntlet.localScale = Vector3.one;
@@ -716,7 +774,7 @@ public partial class InventoryManager
         for (int i = 0; i < cards.Length; i++)
         {
             RailCard card = cards[i];
-            float rest = card.active ? ActiveShift : 0f;
+            float rest = card.baseX + (card.active ? ActiveShift : 0f);
             float at = 0.1f + i * 0.08f;
 
             card.group.alpha = 0f;

@@ -16,6 +16,16 @@ public class SteamAchievements : MonoBehaviour
     public const string BossHellLord = "BOSS_HELL_LORD";
     public const string FlawlessChamber = "FLAWLESS_CHAMBER";
     public const string RunComplete = "RUN_COMPLETE";
+    // The two hands, the elements, the Guard and Swift gauntlets, the bow, the final boss and the Library.
+    public const string TwinStrike = "TWIN_STRIKE";         // set off a reaction with a Twin Strike
+    public const string Elementalist = "ALL_REACTIONS";     // every one of the seven reactions, over any number of runs
+    public const string ChainReaction = "CHAIN_REACTION";   // a reaction from build-up a dying enemy passed on
+    public const string Parry = "PERFECT_PARRY";            // parry a blow with a Guard gauntlet
+    public const string StepAndJab = "STEP_AND_JAB";        // Attunement in a Swift gauntlet: the jab out of a quick step
+    public const string LongShot = "LONG_SHOT";             // kill with an arrow from 20 m or more
+    public const string BossShadow = "BOSS_SHADOW";         // defeat the Unfinished Knight
+    public const string Inscribed = "FIRST_INSCRIBE";       // inscribe a Codex page
+    public const string Keepsake = "ACCESSORY_MAX";         // rank an accessory up to III
 
     private const uint AppId = 4694770;
 

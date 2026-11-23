@@ -43,7 +43,8 @@ public class AudioSettingsManager : MonoBehaviour
         {
             Instance = this;
 
-            DontDestroyOnLoad(gameObject);
+            // Only a root object can be kept between scenes; under a scene's Canvas, each scene brings its own.
+            if (transform.parent == null) DontDestroyOnLoad(gameObject);
         }
         else
         {

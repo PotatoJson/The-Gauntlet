@@ -184,6 +184,7 @@ public class CodexUI : MetaScreen
             return;
         }
         MetaSounds.Play(MetaSounds.Inscribe);
+        SteamAchievements.Unlock(SteamAchievements.Inscribed);
         StartCoroutine(Splash(_bigIcon.rectTransform, InkDrops.InkColour));
         StartCoroutine(Pop(_bigIcon.transform, 0.35f));
         StartCoroutine(Pop(_selected.Frame.transform, 0.2f));

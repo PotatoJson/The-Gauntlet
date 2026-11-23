@@ -208,6 +208,7 @@ public static class MetaProgress
             run.accessoryRankBefore = AccessoryRank(run.accessory);
             Set(D.accessoryXp, run.accessory, AccessoryXp(run.accessory) + run.accessoryXp);
             run.accessoryRankAfter = AccessoryRank(run.accessory);
+            if (run.accessoryRankAfter >= MetaCatalog.MaxAccessoryRank) SteamAchievements.Unlock(SteamAchievements.Keepsake);
         }
 
         D.lastRun = run;

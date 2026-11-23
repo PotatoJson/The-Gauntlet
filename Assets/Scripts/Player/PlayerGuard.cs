@@ -248,6 +248,7 @@ public class PlayerGuard : MonoBehaviour
         ReactionPopup.Show(at + Vector3.up * 0.9f, MetaUi.L("Meta_Parry"), Gold, 0.55f);
         if (PlayerCamera.Instance != null) PlayerCamera.Instance.Kick(-transform.forward, 0.16f);
         HitFeel.Rumble(0.5f, 0.9f, 0.18f);
+        SteamAchievements.Unlock(SteamAchievements.Parry);
         return true;
     }
 

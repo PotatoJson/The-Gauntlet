@@ -66,12 +66,12 @@ public class ReactionMeter : MonoBehaviour
     public static Vector3 Over(BaseEnemy enemy, float top, out float scale)
     {
         Vector3 at = enemy.transform.position + Vector3.up * Mathf.Max(2.75f, top + 0.3f);
-        scale = 1f;
+        scale = UiSize.Scale(UiSize.Kind.Status);
         Camera view = Camera.main;
         if (view == null) return at;
         Vector3 seen = view.WorldToViewportPoint(at);
         if (seen.z <= 0.5f) return at;
-        scale = Mathf.Clamp(seen.z / 5.2f, 0.7f, 3.4f);
+        scale = Mathf.Clamp(seen.z / 5.2f, 0.7f, 3.4f) * UiSize.Scale(UiSize.Kind.Status);
         at += view.transform.up * (Mathf.Max(0f, scale * IconScale - 1f) * 0.45f); // clear of the health bar, which doesn't grow
         seen = view.WorldToViewportPoint(at);
         if (seen.y <= 0.77f) return at;

@@ -222,8 +222,12 @@ public class PlayerStatsManager : MonoBehaviour
     {
         RunTimeGauntlet gauntlet = right ? PrimaryGauntlet : SecondaryGauntlet;
         float damage = BaseDamage + (gauntlet != null && gauntlet.BaseGauntlet != null ? gauntlet.BaseGauntlet.Damage : 0f);
-        return (damage + GetFlatBonus(StatModifierType.PhysicalDamage)) * GetPercentMultiplier(StatModifierType.PhysicalDamage) * berserkerDamageMultiplier;
+        return (damage + GetFlatBonus(StatModifierType.PhysicalDamage)) * GetPercentMultiplier(StatModifierType.PhysicalDamage) * berserkerDamageMultiplier * DamageTuning;
     }
+
+    /// <summary>Every blow the player deals goes through DamageOf (punches, skills, the bow, Guard bursts, and the reactions
+    /// built from them), so this one number tunes it all.</summary>
+    private const float DamageTuning = 0.85f;
 
     /// <summary>The element both hands share, which resonates (<see cref="AttackPassive.Resonant"/>), or Physical for none.</summary>
     public ElementType Resonance

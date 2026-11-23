@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
@@ -31,6 +30,7 @@ public partial class InventoryManager
     private void BuildPouch()
     {
         if (_pouch != null || _railSecondary == null) return;
+        if (BindPouch()) return;
 
         var go = new GameObject("Pouch", typeof(RectTransform), typeof(CanvasRenderer), typeof(SlantedPanel), typeof(CanvasGroup));
         _pouch = (RectTransform)go.transform;
@@ -59,6 +59,27 @@ public partial class InventoryManager
         // The gear is loaded before this screen is first opened: what was in the pouch has been waiting for it.
         PersistentEquipment pack = PersistentEquipment.Instance;
         if (pack != null && pack.hasSavedData) FillPouch(pack);
+    }
+
+    // Baked into the prefab: found, not made.
+    private bool BindPouch()
+    {
+        Transform baked = switchGauntletButton.transform.Find("Pouch");
+        if (baked == null) return false;
+        _pouch = (RectTransform)baked;
+        _pouchGroup = baked.GetComponent<CanvasGroup>();
+        _pouchTitle = baked.Find("Title").GetComponent<TMP_Text>();
+        for (int i = 0; i < MaxPouchSlots; i++)
+        {
+            var slot = baked.Find("Pouch Slot " + (i + 1)).GetComponent<GemPouchSlot>();
+            slot.Frame = baked.Find("Pouch Frame " + (i + 1)).GetComponent<Image>();
+            slot.Shut = baked.Find("Pouch Lock " + (i + 1)).GetComponent<Image>();
+            _pouchSlots.Add(slot);
+        }
+        RefreshPouch();
+        PersistentEquipment pack = PersistentEquipment.Instance;
+        if (pack != null && pack.hasSavedData) FillPouch(pack);
+        return true;
     }
 
     private GemPouchSlot BuildPouchSlot(int index)
@@ -156,55 +177,5 @@ public partial class InventoryManager
             if (i < pack.pouchGemTiers.Count) gem.Tier = pack.pouchGemTiers[i];
             _pouchSlots[i].Hold(gem);
         }
-    }
-}
-
-/// <summary>One place in the gem pouch: takes a gem of any kind, if it's open and empty, or merges one into its own.</summary>
-public class GemPouchSlot : MonoBehaviour, IDropHandler
-{
-    [System.NonSerialized] public bool Locked;
-    [System.NonSerialized] public Image Frame, Shut;
-
-    public DraggableGem Gem
-    {
-        get
-        {
-            foreach (Transform child in transform)
-                if (child.TryGetComponent(out DraggableGem gem)) return gem;
-            return null;
-        }
-    }
-
-    public void OnDrop(PointerEventData eventData)
-    {
-        DraggableGem gem = eventData.pointerDrag != null ? eventData.pointerDrag.GetComponent<DraggableGem>() : null;
-        if (gem == null) return;
-
-        RewardMenuManager reward = RewardMenuManager.Instance;
-        bool rewardMode = reward != null && reward.IsRewardModeActive();
-        if (rewardMode && !reward.CanDragGem(gem)) return;
-
-        DraggableGem held = Gem;
-        if (Locked || (held != null && held != gem))
-        {
-            if (!Locked && GemCrafting.TryMergeDropped(held, gem)) return;
-            FMODUnity.RuntimeManager.PlayOneShot("event:/UI/UI_Error");
-            return;
-        }
-
-        gem.parentAfterDrag = transform;
-        FMODUnity.RuntimeManager.PlayOneShot("event:/Gems/Gem_Socket");
-        ((RectTransform)gem.transform).sizeDelta = ((RectTransform)transform).rect.size;
-        if (rewardMode) reward.OnGemSlotted(gem); // setting a reward aside is taking it
-    }
-
-    /// <summary>Puts a gem straight in (no drag under way).</summary>
-    public void Hold(DraggableGem gem)
-    {
-        gem.parentAfterDrag = transform;
-        gem.transform.SetParent(transform, false);
-        gem.transform.localPosition = Vector3.zero;
-        gem.transform.localScale = Vector3.one;
-        ((RectTransform)gem.transform).sizeDelta = ((RectTransform)transform).sizeDelta;
     }
 }

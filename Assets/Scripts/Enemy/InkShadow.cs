@@ -776,6 +776,7 @@ public partial class InkShadow : BaseEnemy
 
     protected override void Die()
     {
+        SteamAchievements.Unlock(SteamAchievements.BossShadow);
         StoryDialogue.ClearLines();
         StoryDialogue.Say("Story_A3_Win_01", Speaker.Shadow);
         StoryDialogue.Say("Story_A3_Win_02");

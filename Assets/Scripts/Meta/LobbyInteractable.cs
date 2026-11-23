@@ -147,8 +147,9 @@ public class LobbyInteractable : MonoBehaviour
     {
         Speaker voice = kind == Kind.Scribe ? Speaker.Shrine : Speaker.Brutus; // an airy voice, and a gruff one
         _bubble.text = line;
+        _bubble.fontSize = 27f * UiSize.Scale(UiSize.Kind.Subtitle);
         _bubble.maxVisibleCharacters = 0;
-        ((RectTransform)_bubbleGroup.transform).sizeDelta = _bubble.GetPreferredValues(line, 560f, 0f) + new Vector2(28f, 14f);
+        ((RectTransform)_bubbleGroup.transform).sizeDelta = _bubble.GetPreferredValues(line, 560f * UiSize.Scale(UiSize.Kind.Subtitle), 0f) + new Vector2(28f, 14f);
         _bubbleGroup.alpha = 1f;
         for (int i = 0; i < line.Length; i++)
         {

@@ -36,9 +36,26 @@ public class GemPopupMenu : MonoBehaviour
     {
         Instance = this;
         _rectTransform = GetComponent<RectTransform>();
+        // Baked into the prefab (Tools > UI > Bake Character Screen): the pouch button's there and the colours are set.
+        Transform baked = subPanel != null ? subPanel.transform.Find("Pouch") : null;
+        if (baked != null)
+        {
+            _pouchButton = baked.GetComponent<Button>();
+            _pouchButton.onClick.AddListener(OnPouchClicked);
+        }
+        else
+        {
+            AddPouchButton();
+            Darken();
+        }
+        gameObject.SetActive(false);
+    }
+
+    /// <summary>The editor's bake: the pouch button and the dark colours, put into the prefab (CharacterScreenBaker).</summary>
+    public void BakeLook()
+    {
         AddPouchButton();
         Darken();
-        gameObject.SetActive(false);
     }
 
     // Black iron and bone, like the rest of hell, where the panels were plain white.

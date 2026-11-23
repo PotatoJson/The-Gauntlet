@@ -366,6 +366,8 @@ public class StoryDialogue : MonoBehaviour
 
             string text = Text(line.Key);
             _line.text = $"<mark=#000000A0 padding=\"18,18,8,8\">{text}</mark>";
+            _line.fontSize = LineSize * UiSize.Scale(UiSize.Kind.Subtitle);
+            _line.rectTransform.sizeDelta = new Vector2(_line.rectTransform.sizeDelta.x, 120f * UiSize.Scale(UiSize.Kind.Subtitle));
             _line.color = Tint(line.Who);
             _line.fontStyle = line.Who == Speaker.Echo ? FontStyles.Italic : FontStyles.Normal;
             _line.maxVisibleCharacters = 0;
@@ -490,6 +492,7 @@ public class StoryDialogue : MonoBehaviour
 
             string text = Text(key);
             _pageText.text = text;
+            _pageText.fontSize = PageSize * UiSize.Scale(UiSize.Kind.Subtitle);
             _pageText.color = Tint(who);
             _pageText.maxVisibleCharacters = 0;
             _pageArrow.SetActive(false);
@@ -662,6 +665,8 @@ public class StoryDialogue : MonoBehaviour
     #endregion
 
     #region UI
+    private const float LineSize = 34f, PageSize = 44f; // at the Subtitle Size setting's medium (UiSize)
+
     private void BuildUi()
     {
         Canvas canvas = gameObject.AddComponent<Canvas>();
@@ -673,7 +678,7 @@ public class StoryDialogue : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
         gameObject.AddComponent<GraphicRaycaster>(); // the black page swallows clicks meant for whatever is under it
 
-        _line = CreateText("Line", transform, 34f);
+        _line = CreateText("Line", transform, LineSize);
         Stretch(_line.rectTransform, new Vector2(0.15f, 0f), new Vector2(0.85f, 0f));
         _line.rectTransform.sizeDelta = new Vector2(_line.rectTransform.sizeDelta.x, 120f);
         _line.rectTransform.anchoredPosition = new Vector2(0f, 120f);
@@ -704,7 +709,7 @@ public class StoryDialogue : MonoBehaviour
         _veil.color = Color.clear;
         Stretch(_veil.rectTransform, Vector2.zero, Vector2.one);
 
-        _pageText = CreateText("Text", black.transform, 44f);
+        _pageText = CreateText("Text", black.transform, PageSize);
         _pageText.alignment = TextAlignmentOptions.Center;
         _pageText.lineSpacing = 20f;
 

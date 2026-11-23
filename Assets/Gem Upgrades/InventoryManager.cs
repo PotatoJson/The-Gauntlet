@@ -83,6 +83,15 @@ public Transform primaryGauntlet;
     /// <summary>True when the primary gauntlet is the page currently on screen.</summary>
     public bool IsDisplayingPrimary => _isDisplayingPrimary;
 
+    /// <summary>The rail, the pouch, the swap bar and the gem card: found where they've been baked into the prefab, built
+    /// where they haven't. Also what the bake runs, in the editor (CharacterScreenBaker).</summary>
+    public void BuildScreen()
+    {
+        BuildGauntletSwitcher();
+        BuildGemCard();
+        BuildSwapBar();
+    }
+
     private DraggableGem _lastSelectedGem;
     private bool _isWarningActive = false;
     private bool _isDisplayingPrimary = true;
@@ -92,8 +101,7 @@ public Transform primaryGauntlet;
 
     private void Awake()
     {
-        BuildGauntletSwitcher();
-        BuildGemCard();
+        BuildScreen();
 
         if (warningPanel != null) warningPanel.SetActive(false);
         HideSwapBarInstant();

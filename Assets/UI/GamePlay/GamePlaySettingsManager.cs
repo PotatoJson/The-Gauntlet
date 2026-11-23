@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro; // Required for the text labels
+using UnityEngine.Localization;
+using UnityEngine.Localization.Settings;
 
 public class GameplaySettingsManager : MonoBehaviour
 {
@@ -15,6 +17,15 @@ public class GameplaySettingsManager : MonoBehaviour
     [Header("Motion")]
     [SerializeField] private Toggle reduceMotionToggle;
 
+    [Header("Sizes: small, medium, large (UiSize)")]
+    [SerializeField] private Slider statusSizeSlider;       // what's over enemies' heads
+    [SerializeField] private TextMeshProUGUI statusSizeText;
+    [SerializeField] private Slider healthBarSizeSlider;    // enemies' health bars
+    [SerializeField] private TextMeshProUGUI healthBarSizeText;
+    [SerializeField] private Slider subtitleSizeSlider;     // the story's words
+    [SerializeField] private TextMeshProUGUI subtitleSizeText;
+    private static readonly string[] SizeKeys = { "size_small", "size_medium", "size_large" };
+
     void Start()
     {
         if (reduceMotionToggle != null)
@@ -23,8 +34,13 @@ public class GameplaySettingsManager : MonoBehaviour
             reduceMotionToggle.onValueChanged.AddListener(on => PlayerPrefs.SetInt("ReduceMotion", on ? 1 : 0));
         }
 
+        SizeRow(statusSizeSlider, statusSizeText, UiSize.Kind.Status);
+        SizeRow(healthBarSizeSlider, healthBarSizeText, UiSize.Kind.HealthBar);
+        SizeRow(subtitleSizeSlider, subtitleSizeText, UiSize.Kind.Subtitle);
+        LocalizationSettings.SelectedLocaleChanged += OnLocaleChanged;
+
         // 1. Load saved values (matching PlayerCamera defaults)
-        float savedMouse = PlayerPrefs.GetFloat("MouseSensitivity", 1.0f); 
+        float savedMouse = PlayerPrefs.GetFloat("MouseSensitivity", 1.0f);
         float savedController = PlayerPrefs.GetFloat("ControllerSensitivity", 1f);
 
         // 2. Initialize UI
@@ -48,6 +64,35 @@ public class GameplaySettingsManager : MonoBehaviour
             UpdateControllerText(value);
             ApplyControllerSensitivity(value);
         });
+    }
+
+    private void OnDestroy() => LocalizationSettings.SelectedLocaleChanged -= OnLocaleChanged;
+
+    private void OnLocaleChanged(Locale locale)
+    {
+        ShowSize(statusSizeText, UiSize.Kind.Status);
+        ShowSize(healthBarSizeText, UiSize.Kind.HealthBar);
+        ShowSize(subtitleSizeText, UiSize.Kind.Subtitle);
+    }
+
+    private static void SizeRow(Slider slider, TextMeshProUGUI text, UiSize.Kind kind)
+    {
+        if (slider == null) return;
+        slider.SetValueWithoutNotify(UiSize.Get(kind));
+        slider.onValueChanged.AddListener(value =>
+        {
+            UiSize.Set(kind, Mathf.RoundToInt(value));
+            ShowSize(text, kind);
+        });
+        ShowSize(text, kind);
+    }
+
+    private static void ShowSize(TextMeshProUGUI text, UiSize.Kind kind)
+    {
+        if (text == null) return;
+        string key = SizeKeys[UiSize.Get(kind)];
+        var entry = LocalizationSettings.StringDatabase.GetTableEntry("UIStrings", key).Entry;
+        text.text = entry != null ? entry.GetLocalizedString() : key;
     }
 
     private void UpdateMouseText(float value)

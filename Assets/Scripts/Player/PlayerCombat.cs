@@ -843,6 +843,7 @@ public class PlayerCombat : MonoBehaviour
         {
             _movement.LastStep = -10f;
             finalDamage *= 2;
+            SteamAchievements.Unlock(SteamAchievements.StepAndJab);
             StyleAttunement.Burst(_healthScript, transform.position + transform.forward * 1.6f, 2.2f, _statsManager.OtherElement(gauntlet),
                 gauntlet.ActiveSkillTier, finalDamage * 0.5f, this);
         }
