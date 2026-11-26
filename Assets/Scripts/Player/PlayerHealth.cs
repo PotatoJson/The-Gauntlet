@@ -13,9 +13,6 @@ public class PlayerHealth : MonoBehaviour
     [SerializeField] private float maxHealth = 100f;
     public float MaxHealth => maxHealth;
     private float _currentHealth;
-    [Tooltip("How much health recovers per second after the delay.")]
-    [SerializeField] private float healthRecoveryRate = 1f; // 1 HP per second = REAL slow
-
     [Tooltip("How long to wait after taking damage before health starts recovering.")]
     [SerializeField] private float healthRecoveryDelay = 5.0f; // 5 seconds of safety needed
     private float healthRecoveryTimer = 0f;
@@ -288,6 +285,40 @@ public class PlayerHealth : MonoBehaviour
         }
     }
 
+    // ---------------- Bleeding (a biter's bite)
+    private Coroutine _bleeding;
+    private float _bleedUntil, _bleedPerSecond;
+    private GameObject _bleedFx;
+
+    /// <summary>Loses health a little at a time, with no flinch, for a few seconds. Another bite starts it over (the
+    /// harder of the two). <paramref name="fx"/> drips off him while it lasts.</summary>
+    public void Bleed(float perSecond, float seconds, GameObject source, GameObject fx)
+    {
+        if (IsDead || perSecond <= 0f) return;
+        _bleedPerSecond = Mathf.Max(perSecond, Time.time < _bleedUntil ? _bleedPerSecond : 0f);
+        _bleedUntil = Time.time + seconds;
+        if (_bleedFx == null && fx != null)
+            _bleedFx = Instantiate(fx, transform.position + Vector3.up * 1.1f, Quaternion.identity, transform);
+        if (_bleeding == null) _bleeding = StartCoroutine(Bleeding(source));
+    }
+
+    private IEnumerator Bleeding(GameObject source)
+    {
+        const float tick = 0.5f;
+        while (Time.time < _bleedUntil && !IsDead)
+        {
+            yield return new WaitForSeconds(tick);
+            if (!DebugInvincible) Burn(_bleedPerSecond * tick, source);
+        }
+        _bleeding = null;
+        if (_bleedFx != null)
+        {
+            foreach (ParticleSystem drip in _bleedFx.GetComponentsInChildren<ParticleSystem>()) drip.Stop();
+            Destroy(_bleedFx, 1.5f);
+            _bleedFx = null;
+        }
+    }
+
     private void HandleHealthRecovery()
     {
         if (_currentHealth < maxHealth && !IsDead)
@@ -298,7 +329,10 @@ public class PlayerHealth : MonoBehaviour
             }
             else
             {
-                _currentHealth += healthRecoveryRate * Time.deltaTime;
+                // Earned in the Codex (Mending): with no rank there's no recovery over time at all.
+                float rate = MetaCatalog.Amount(MetaCatalog.PageEffect.Regen);
+                if (rate <= 0f) return;
+                _currentHealth += rate * Time.deltaTime;
                 _currentHealth = Mathf.Min(_currentHealth, maxHealth);
                 OnHealthChanged?.Invoke(_currentHealth, maxHealth);
             }

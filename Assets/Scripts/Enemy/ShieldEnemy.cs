@@ -12,6 +12,12 @@ public class ShieldEnemy : BaseEnemy
     [Header("Shield Bash Hitbox")]
     [SerializeField] private Vector3 shieldBashHitboxOffset = new Vector3(0f, 1f, 1.5f);
     [SerializeField] private Vector3 shieldBashHitboxSize = new Vector3(3f, 2f, 2.5f);
+    [Tooltip("How far it throws itself forward behind the shield as the bash lands.")]
+    [SerializeField] private float shieldBashLunge = 1.6f;
+    [Tooltip("The warning: a gleam on the shield as it winds up.")]
+    [SerializeField] private GameObject shieldGlintFx;
+    [Tooltip("Where the bash lands: shockwave, sparks and dust.")]
+    [SerializeField] private GameObject shieldBashFx;
 
     [Header("AI Settings (Broken Shield)")]
     [SerializeField] private float attackDistance = 2.5f;
@@ -188,7 +194,10 @@ public class ShieldEnemy : BaseEnemy
         FacePlayerImmediate();
         animator?.SetTrigger(AnimLightAttack);
         PlayAttackSound();
+        if (shieldGlintFx != null) Destroy(Instantiate(shieldGlintFx, ShieldFront, transform.rotation, transform), 1.5f);
     }
+
+    private Vector3 ShieldFront => transform.TransformPoint(new Vector3(0f, shieldBashHitboxOffset.y, 0.7f));
 
     private void BeginBlock()
     {
@@ -236,9 +245,13 @@ public class ShieldEnemy : BaseEnemy
     public void OnShieldBashHit()
     {
         if (shieldBroken) return;
-
-        bool hitPlayer = TryDamagePlayerHitbox(0f, 100, shieldBashHitboxOffset, shieldBashHitboxSize);
-
+        // Behind the shield, it throws itself forward: the bash closes the gap, hurts, and knocks the knight back.
+        if (navAgent != null && navAgent.isOnNavMesh) navAgent.Move(transform.forward * shieldBashLunge);
+        Vector3 front = ShieldFront;
+        if (shieldBashFx != null) Destroy(Instantiate(shieldBashFx, front, transform.rotation), 3f);
+        EnemyFx.Impact(new Vector3(front.x, transform.position.y + 0.05f, front.z), 1.8f, EnemyFx.Fire);
+        FMODUnity.RuntimeManager.PlayOneShot("event:/Environment/Gate_Open", front);
+        TryDamagePlayerHitbox(shieldBashDamage, 100, shieldBashHitboxOffset, shieldBashHitboxSize);
     }
 
     public void OnShieldBashEnd()

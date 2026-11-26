@@ -841,7 +841,18 @@ public abstract class BaseEnemy : MonoBehaviour
     public bool IsDead() => currentHealth <= 0;
 
     // ============== UPDATED HITBOX LOGIC ==============
-    public void OnLightAttackHit() { OnMeleeHitFx(false); TryDamagePlayerHitbox(lightAttackDamage, lightAttackPoiseDamage, lightAttackHitboxOffset, lightAttackHitboxSize); }
+    public void OnLightAttackHit()
+    {
+        OnMeleeHitFx(false);
+        if (playerHealth == null && player != null) playerHealth = player.GetComponentInParent<PlayerHealth>();
+        float before = playerHealth != null ? playerHealth.CurrentHealth : 0f;
+        if (TryDamagePlayerHitbox(lightAttackDamage, lightAttackPoiseDamage, lightAttackHitboxOffset, lightAttackHitboxSize)
+            && playerHealth != null && playerHealth.CurrentHealth < before)
+            OnLightAttackLanded(); // it hurt: not rolled through, parried or shielded
+    }
+
+    /// <summary>A light attack actually hurt the player. Enemies override this for what the hit does besides damage.</summary>
+    protected virtual void OnLightAttackLanded() { }
     public void OnHeavyAttackHit() { OnMeleeHitFx(true); DealHeavyHit(); }
 
     /// <summary>The swing animation reached its hit frame. Enemies override this to play their own effect.</summary>

@@ -16,6 +16,10 @@ public class SpinningEnemy : BaseEnemy
     [SerializeField] private GameObject axePrefab;
     [SerializeField] private Transform axeSocket;
 
+    [Header("Spin Fx")]
+    [Tooltip("Flames whirling round it, throwing sparks, while the axe can hurt.")]
+    [SerializeField] private GameObject whirlFx;
+
     [Header("Axe Hitbox")]
     [SerializeField] private AxeHitbox axeHitbox;
 
@@ -159,6 +163,7 @@ public class SpinningEnemy : BaseEnemy
     // The spin attack: a fast-turning ring at axe height plus a dust ring on the floor, only while the axe can hurt.
     private GroundFx _spinRing;
     private GroundFx _spinDust;
+    private GameObject _whirlFx;
 
     private FMOD.Studio.EventInstance _whirl;
     private bool _whirling;
@@ -189,6 +194,7 @@ public class SpinningEnemy : BaseEnemy
         StartWhirl();
         _spinRing = EnemyFx.Ring(transform, 2.2f, new Color(1f, 0.8f, 0.35f, 1f), 1.1f, 900f);
         _spinDust = EnemyFx.Ring(transform, 2.5f, EnemyFx.Fire, 0f, 140f);
+        if (whirlFx != null) _whirlFx = Instantiate(whirlFx, transform.position, transform.rotation, transform);
         Invoke(nameof(EndSpinFx), 1.8f); // if a hit or stun cuts the animation short, the end event never comes
     }
 
@@ -198,6 +204,13 @@ public class SpinningEnemy : BaseEnemy
         StopWhirl();
         if (_spinRing != null) _spinRing.End();
         if (_spinDust != null) _spinDust.End();
+        if (_whirlFx != null)
+        {
+            foreach (ParticleSystem part in _whirlFx.GetComponentsInChildren<ParticleSystem>()) part.Stop();
+            _whirlFx.transform.SetParent(null, true); // the last of it burns out where it was
+            Destroy(_whirlFx, 1.5f);
+            _whirlFx = null;
+        }
         _spinRing = _spinDust = null;
     }
 

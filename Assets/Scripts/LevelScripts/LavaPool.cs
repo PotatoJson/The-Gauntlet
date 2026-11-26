@@ -15,13 +15,16 @@ public class LavaPool : MonoBehaviour
     [SerializeField] private float burnPerSecond = 0.3f;
     [Tooltip("Tallest bank he can haul himself up, in metres.")]
     [SerializeField] private float maxClimb = 7f;
+    [Tooltip("Burns only while his feet are within this height of the trigger's bottom, in metres, so a bridge over a shallow " +
+             "channel stays safe. 0: anywhere in the trigger.")]
+    [SerializeField] private float burnBelow = 0f;
     [Tooltip("Flames on the player while he's in it (looping).")]
     [SerializeField] private ParticleSystem burnFxPrefab;
 
     private const float Tick = 0.25f;
     private const float HurtSoundEvery = 0.8f;
 
-    private float _surface;
+    private float _surface, _bottom;
     private PlayerHealth _player;
     private CharacterController _controller;
     private ParticleSystem _burnFx;
@@ -34,6 +37,7 @@ public class LavaPool : MonoBehaviour
         box.isTrigger = true;
         Bounds b = box.bounds;
         _surface = b.max.y;
+        _bottom = b.min.y;
 
         // The bed: solid, a wade below the surface, the size of the pool.
         var bed = new GameObject("Lava Bed").AddComponent<BoxCollider>();
@@ -74,6 +78,15 @@ public class LavaPool : MonoBehaviour
     {
         if (_player == null) return;
         if (_player.IsDead) { Leave(); return; }
+
+        // Over the channel on a bridge (or jumping it): no burn until his feet are down in it.
+        bool inIt = burnBelow <= 0f || _controller == null || _controller.bounds.min.y < _bottom + burnBelow;
+        if (_burnFx != null && inIt != _burnFx.isEmitting)
+        {
+            if (inIt) _burnFx.Play();
+            else _burnFx.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        }
+        if (!inIt) { _tick = 0f; return; }
 
         _tick -= Time.deltaTime;
         if (_tick <= 0f)

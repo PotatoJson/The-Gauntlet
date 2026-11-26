@@ -219,11 +219,16 @@ public class RewardMenuManager : MonoBehaviour
     }
 
     private List<GameObject> _forcedRewards;
+    private GameObject _forcedUpgrade;
+    private int _forcedTier;
 
-    /// <summary>The next reward menu offers exactly these gem prefabs (once) instead of a random pick. Used by the tutorial.</summary>
-    public void SetNextRewards(IEnumerable<GameObject> gems)
+    /// <summary>The next reward menu offers exactly these gem prefabs (once) instead of a random pick. Used by the
+    /// tutorial and the skill gem rewards; <paramref name="upgraded"/>, if offered, arrives at <paramref name="tier"/>.</summary>
+    public void SetNextRewards(IEnumerable<GameObject> gems, GameObject upgraded = null, int tier = 0)
     {
         _forcedRewards = gems != null ? new List<GameObject>(gems) : null;
+        _forcedUpgrade = upgraded;
+        _forcedTier = tier;
     }
 
     private void GenerateScatterRewards(int count)
@@ -231,6 +236,9 @@ public class RewardMenuManager : MonoBehaviour
         foreach (Transform child in gemSpawnAreaRoot) { child.DOKill(); Destroy(child.gameObject); }
 
         List<GameObject> chosenGems = new List<GameObject>();
+        GameObject upgrade = _forcedUpgrade;
+        int upgradeTier = _forcedTier;
+        _forcedUpgrade = null;
 
         if (_forcedRewards != null && _forcedRewards.Count > 0)
         {
@@ -261,6 +269,11 @@ public class RewardMenuManager : MonoBehaviour
         {
             GameObject spawnedGem = SpawnAndScatterGem(gemPrefab);
             if (firstSpawnedGem == null) firstSpawnedGem = spawnedGem;
+            if (gemPrefab == upgrade && upgradeTier > 1)
+            {
+                spawnedGem.GetComponent<DraggableGem>().Tier = upgradeTier;
+                upgrade = null;
+            }
 
             gemsForAnimation.Add(spawnedGem); // Add to sequence trackers
 
@@ -699,5 +712,16 @@ public class RewardMenuManager : MonoBehaviour
         if (GameplayInputGate.Instance != null) GameplayInputGate.Instance.RestoreWhenReleased(this);
 
         Time.timeScale = 1f;
+
+        // A skill gem taken into a gauntlet on the first level: show which button casts it.
+        DraggableGem taken = _currentlySlottedGem;
+        if (taken != null && taken.LinkedGemData != null && taken.LinkedGemData.gemType == GemType.Skill
+            && taken.GetComponentInParent<SkillSlotManager>(true) != null // the screen is already off by now
+            && RunTracker.LevelDepth(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name) == 1
+            && TutorialNotificationManager.Instance != null)
+        {
+            bool primary = InventoryManager.Instance == null || taken.transform.IsChildOf(InventoryManager.Instance.primaryGauntlet.transform);
+            TutorialNotificationManager.Instance.ShowTutorial(primary, "Skill Gem");
+        }
     }
 }

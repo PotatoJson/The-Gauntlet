@@ -25,6 +25,7 @@ public static class EncounterRoller
         public int Cost;
         public int Placed;     // spawn points of this type in the room
         public bool InLevel;   // used by any room in this level
+        public float Pull;     // how much likelier than a grunt it is, for the same room
     }
 
     /// <summary>Every spawn point in the chamber, whatever enemy type it was placed for.</summary>
@@ -125,21 +126,24 @@ public static class EncounterRoller
     private static float Weight(Kind kind, float least, float most)
     {
         if (kind.Prefab == null || !kind.InLevel || kind.Cost < least || kind.Cost > most) return 0f;
-        return kind.Placed + 1f;
+        return (kind.Placed + 1f) * kind.Pull;
     }
+
+    private const float CommonPull = 1.8f;
 
     private static Kind[] Kinds(EnemySpawner spawner, ChamberData chamber)
     {
         // Cost is roughly how much of a fight each one is next to a grunt.
+        // The shield, the spinner and the biter turn up in every level, and more often than grunts.
         var kinds = new[]
         {
-            new Kind { Prefab = spawner.gruntPrefab, Cost = 1, Placed = Count(chamber.gruntSpawnPoints) },
-            new Kind { Prefab = spawner.elitePrefab, Cost = 3, Placed = Count(chamber.eliteSpawnPoints) },
-            new Kind { Prefab = spawner.peeperPrefab, Cost = 1, Placed = Count(chamber.peeperSpawnPoints) },
-            new Kind { Prefab = spawner.casterPrefab, Cost = 2, Placed = Count(chamber.casterSpawnPoints) },
-            new Kind { Prefab = spawner.shieldPrefab, Cost = 2, Placed = Count(chamber.shieldSpawnPoints) },
-            new Kind { Prefab = spawner.spinningPrefab, Cost = 2, Placed = Count(chamber.spinningSpawnPoints) },
-            new Kind { Prefab = spawner.biterPrefab, Cost = 1, Placed = Count(chamber.biterSpawnPoints) },
+            new Kind { Prefab = spawner.gruntPrefab, Cost = 1, Pull = 1f, Placed = Count(chamber.gruntSpawnPoints) },
+            new Kind { Prefab = spawner.elitePrefab, Cost = 3, Pull = 1f, Placed = Count(chamber.eliteSpawnPoints) },
+            new Kind { Prefab = spawner.peeperPrefab, Cost = 1, Pull = 1f, Placed = Count(chamber.peeperSpawnPoints) },
+            new Kind { Prefab = spawner.casterPrefab, Cost = 2, Pull = 1f, Placed = Count(chamber.casterSpawnPoints) },
+            new Kind { Prefab = spawner.shieldPrefab, Cost = 2, Pull = CommonPull, InLevel = true, Placed = Count(chamber.shieldSpawnPoints) },
+            new Kind { Prefab = spawner.spinningPrefab, Cost = 2, Pull = CommonPull, InLevel = true, Placed = Count(chamber.spinningSpawnPoints) },
+            new Kind { Prefab = spawner.biterPrefab, Cost = 1, Pull = CommonPull, InLevel = true, Placed = Count(chamber.biterSpawnPoints) },
         };
 
         foreach (ChamberData room in spawner.chambers)

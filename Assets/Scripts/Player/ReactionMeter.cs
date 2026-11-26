@@ -65,13 +65,30 @@ public class ReactionMeter : MonoBehaviour
     /// counter goes on top of them.</summary>
     public static Vector3 Over(BaseEnemy enemy, float top, out float scale)
     {
-        Vector3 at = enemy.transform.position + Vector3.up * Mathf.Max(2.75f, top + 0.3f);
+        Vector3 feet = enemy.transform.position;
+        Vector3 at = feet + Vector3.up * Mathf.Max(2.75f, top + 0.3f);
         scale = UiSize.Scale(UiSize.Kind.Status);
         Camera view = Camera.main;
         if (view == null) return at;
         Vector3 seen = view.WorldToViewportPoint(at);
         if (seen.z <= 0.5f) return at;
         scale = Mathf.Clamp(seen.z / 5.2f, 0.7f, 3.4f) * UiSize.Scale(UiSize.Kind.Status);
+
+        // Over the top of the enemy as it's seen. Looking down on it, "above its head" points back at the camera and lands
+        // on its face, so it goes over the highest corner of the box it stands in, on the screen.
+        float reach = enemy.TryGetComponent(out Collider body) ? Mathf.Max(body.bounds.extents.x, body.bounds.extents.z) : 0.5f;
+        float highest = seen.y;
+        for (int corner = 0; corner < 4; corner++)
+        {
+            Vector3 c = feet + new Vector3(corner % 2 == 0 ? -reach : reach, top, corner < 2 ? -reach : reach);
+            Vector3 v = view.WorldToViewportPoint(c);
+            if (v.z > 0.5f) highest = Mathf.Max(highest, v.y);
+        }
+        if (highest > seen.y)
+        {
+            seen.y = highest;
+            at = view.ViewportToWorldPoint(seen);
+        }
         at += view.transform.up * (Mathf.Max(0f, scale * IconScale - 1f) * 0.45f); // clear of the health bar, which doesn't grow
         seen = view.WorldToViewportPoint(at);
         if (seen.y <= 0.77f) return at;

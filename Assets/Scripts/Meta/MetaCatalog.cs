@@ -8,7 +8,7 @@ using UnityEngine;
 /// </summary>
 public static class MetaCatalog
 {
-    public enum PageEffect { MaxHealth, Damage, Stamina, Mana, Potions, InkGain, Fortune, Revive, GemPouch }
+    public enum PageEffect { MaxHealth, Damage, Stamina, Mana, Potions, InkGain, Fortune, Revive, GemPouch, Regen }
 
     public class Page
     {
@@ -23,6 +23,7 @@ public static class MetaCatalog
     public static readonly Page[] Pages =
     {
         new Page { Id = "vitality",  Effect = PageEffect.MaxHealth, PerRank = 15f,  Costs = new[] { 40, 70, 110, 160, 220 } },
+        new Page { Id = "mending",   Effect = PageEffect.Regen,     PerRank = 1f,   Costs = new[] { 60, 130, 220 } }, // health back out of combat: none without it
         new Page { Id = "ferocity",  Effect = PageEffect.Damage,    PerRank = 0.06f, Costs = new[] { 50, 90, 140, 200, 270 } },
         new Page { Id = "endurance", Effect = PageEffect.Stamina,   PerRank = 15f,  Costs = new[] { 40, 80, 130 } },
         new Page { Id = "wellspring",Effect = PageEffect.Mana,      PerRank = 15f,  Costs = new[] { 40, 80, 130 } },

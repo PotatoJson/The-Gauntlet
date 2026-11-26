@@ -25,6 +25,7 @@ public class SteamAchievements : MonoBehaviour
     public const string LongShot = "LONG_SHOT";             // kill with an arrow from 20 m or more
     public const string BossShadow = "BOSS_SHADOW";         // defeat the Unfinished Knight
     public const string Inscribed = "FIRST_INSCRIBE";       // inscribe a Codex page
+    public const string BloodPrice = "BLOOD_PRICE";       // make an offering at the blood altar
     public const string Keepsake = "ACCESSORY_MAX";         // rank an accessory up to III
 
     private const uint AppId = 4694770;

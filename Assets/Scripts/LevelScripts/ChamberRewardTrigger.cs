@@ -36,6 +36,27 @@ public class ChamberRewardTrigger : MonoBehaviour
     private bool _isSkillGem = false; // Remembers what we rolled
     private GameObject _spawnedGemVisual; // Keeps track of the visual cube
     public GameObject linkedAlternativeReward;
+    [Tooltip("Gates this reward opens when it's taken: the route it stands in front of. Taking it removes the linked " +
+             "alternative, so the other route's gates stay shut.")]
+    public List<Animator> opensOnPickup = new List<Animator>();
+
+    /// <summary>Opens this reward's gates; at once when a save is being put back.</summary>
+    public void OpenGates(bool instant)
+    {
+        bool sounded = false;
+        foreach (Animator gate in opensOnPickup)
+        {
+            if (gate == null || !gate.enabled) continue; // already shut behind the other route
+            foreach (AnimatorControllerParameter p in gate.parameters) // the gates' controllers call their trigger "Trigger"
+                if (p.type == AnimatorControllerParameterType.Trigger) { gate.SetTrigger(p.nameHash); break; }
+            if (instant) for (int step = 0; step < 20 && SaveManager.IsMoving(gate); step++) gate.Update(1f);
+            else if (!sounded)
+            {
+                FMODUnity.RuntimeManager.PlayOneShot("event:/Environment/Gate_Open", gate.transform.position);
+                sounded = true;
+            }
+        }
+    }
 
     private void Awake()
     {
@@ -83,6 +104,7 @@ public class ChamberRewardTrigger : MonoBehaviour
         if (other.CompareTag("Player"))
         {
             _hasBeenTriggered = true;
+            OpenGates(false);
             FMODUnity.RuntimeManager.PlayOneShot("event:/Environment/Chest_Open", transform.position);
 
             // The potion refill moved to the room clear (EnemySpawner.OnChamberCleared), so every room gives one.
@@ -93,7 +115,7 @@ public class ChamberRewardTrigger : MonoBehaviour
             if (_isSkillGem)
             {
                 FMODUnity.RuntimeManager.PlayOneShot("event:/Gems/Gem_Pickup");
-                GiveSkillGem();
+                OfferSkillGems();
                 
                 if (_spawnedGemVisual != null) Destroy(_spawnedGemVisual);
             }
@@ -119,9 +141,10 @@ public class ChamberRewardTrigger : MonoBehaviour
         }
     }
 
-    private void GiveSkillGem()
+    // Three of this reward's skill gems in the reward menu; the player keeps one, as with a stat reward.
+    private void OfferSkillGems()
     {
-        if (InventoryManager.Instance == null) return;
+        if (RewardMenuManager.Instance == null) return;
 
         var choices = new List<GameObject>();
         if (SkillGemUIPrefab != null) choices.Add(SkillGemUIPrefab);
@@ -131,25 +154,20 @@ public class ChamberRewardTrigger : MonoBehaviour
         }
         if (choices.Count == 0) return;
 
-        GameObject chosenGem = AccessoryEffects.PickSkillGem(choices[Random.Range(0, choices.Count)], choices, out int tier);
-        bool success = InventoryManager.Instance.AutoSlotSkillGem(chosenGem, tier); // a Quill-type accessory may upgrade it
-
-        if (success)
+        var pool = new List<GameObject>(choices);
+        var offer = new List<GameObject>();
+        while (offer.Count < 3 && pool.Count > 0)
         {
-            Debug.Log($"[Reward] Skill Gem slotted into Gauntlet UI successfully.");
+            int i = Random.Range(0, pool.Count);
+            offer.Add(pool[i]);
+            pool.RemoveAt(i);
+        }
 
-            if (TutorialNotificationManager.Instance != null)
-            {
-                TutorialNotificationManager.Instance.ShowTutorial(true, "Skill Gem");
-            }
-        }
-        else
-        {
-            Debug.LogWarning($"[Reward] Both Gauntlets already have Skill Gems!");
-            if (RewardMenuManager.Instance != null)
-            {
-                RewardMenuManager.Instance.OpenOverflowMenu(new List<GameObject> { chosenGem });
-            }
-        }
+        // A Quill-type accessory puts its own gem among the three, upgraded.
+        GameObject upgraded = AccessoryEffects.PickSkillGem(offer[0], choices, out int tier);
+        if (!offer.Contains(upgraded)) offer[0] = upgraded;
+
+        RewardMenuManager.Instance.SetNextRewards(offer, upgraded, tier);
+        RewardMenuManager.Instance.OpenRewardMenu();
     }
 }

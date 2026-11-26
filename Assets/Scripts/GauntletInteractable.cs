@@ -152,7 +152,17 @@ public class GauntletInteractable : MonoBehaviour
     {
         // The worn accessory has its say the first time the chest is opened, not when the level loads, so "the first
         // chest" means the first one the player actually opens.
-        if (!_shaped) { _shaped = true; AccessoryEffects.ShapeGauntlets(this); }
+        if (!_shaped)
+        {
+            _shaped = true;
+            AccessoryEffects.ShapeGauntlets(this);
+            // The blood altar's stamina offering: this chest's choice is Rare or better.
+            if (GauntletPrefabB != null && RunTracker.Instance != null && RunTracker.Instance.TakeRareGauntlet())
+            {
+                if (RarityA < GauntletRarity.Rare) RarityA = GauntletRarity.Rare;
+                if (RarityB < GauntletRarity.Rare) RarityB = GauntletRarity.Rare;
+            }
+        }
 
         // The panel stays switched off until first use, so its Awake may not have run yet.
         GauntletChoiceUI choiceUI = GauntletChoiceUI.Instance != null ? GauntletChoiceUI.Instance : FindFirstObjectByType<GauntletChoiceUI>(FindObjectsInactive.Include);

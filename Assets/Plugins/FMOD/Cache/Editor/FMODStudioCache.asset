@@ -690,10 +690,10 @@ MonoBehaviour:
   Path: HellBent-FMOD/Build/Desktop/Music.bank
   Name: Music
   StudioPath: bank:/Music
-  lastModified: 639290897749619018
+  lastModified: 639312530738001305
   FileSizes:
   - Name: Desktop
-    Value: 4456928
+    Value: 30121664
   Exists: 1
 --- !u!114 &-3530134842968985577
 MonoBehaviour:
@@ -803,6 +803,33 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 20
   Length: 423
+--- !u!114 &-3091678657014266561
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Music/Music_Library
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/Music/Music_Library
+  Guid:
+    Data1: -584981572
+    Data2: 1127099671
+    Data3: -2096688989
+    Data4: -1453997721
+  Banks:
+  - {fileID: -3547983565346696681}
+  IsStream: 1
+  Is3D: 0
+  IsOneShot: 0
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 209502
 --- !u!114 &-2863036813119296744
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1019,6 +1046,33 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 20
   Length: 1771
+--- !u!114 &-1575903266918863198
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/NPC/Ronin_Greet
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/NPC/Ronin_Greet
+  Guid:
+    Data1: 708877554
+    Data2: 1248877463
+    Data3: -1632387398
+    Data4: 58544606
+  Banks:
+  - {fileID: 2066265338496270884}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 3000
 --- !u!114 &-1336019977333035015
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1168,10 +1222,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Music/Music_Dungeon
   Guid:
-    Data1: -1468838021
-    Data2: 1155809148
-    Data3: 465995942
-    Data4: -901285068
+    Data1: 969334014
+    Data2: 1206733245
+    Data3: -1999096434
+    Data4: -334626566
   Banks:
   - {fileID: -3547983565346696681}
   IsStream: 1
@@ -1180,7 +1234,7 @@ MonoBehaviour:
   Parameters: []
   MinDistance: 1
   MaxDistance: 20
-  Length: 68571
+  Length: 246282
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1292,13 +1346,17 @@ MonoBehaviour:
   - {fileID: 7503511557890308664}
   - {fileID: -6414265877484199022}
   - {fileID: 3030240066531232263}
+  - {fileID: 6130453848206835768}
+  - {fileID: -3091678657014266561}
+  - {fileID: 1030731746594552775}
+  - {fileID: -1575903266918863198}
   EditorParameters: []
   MasterBanks:
   - {fileID: 2066265338496270884}
   StringsBanks:
   - {fileID: 1943974540647462933}
   cacheVersion: 131861
-  cacheTime: 639309043356793979
+  cacheTime: 639313311304707041
   SerializableEventsDict:
   - key: event:/Environment/Vase_Break
     index: 0
@@ -1488,6 +1546,14 @@ MonoBehaviour:
     index: 92
   - key: event:/UI/Pause_Move
     index: 93
+  - key: event:/Music/Music_FinalBoss
+    index: 94
+  - key: event:/Music/Music_Library
+    index: 95
+  - key: event:/NPC/Ronin_Sacrifice
+    index: 96
+  - key: event:/NPC/Ronin_Greet
+    index: 97
 --- !u!114 &274256312649714189
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1637,10 +1703,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Music/Music_Boss
   Guid:
-    Data1: 1366071176
-    Data2: 1123750148
-    Data3: 1429725371
-    Data4: 1236404394
+    Data1: -671284398
+    Data2: 1279955061
+    Data3: 1707587969
+    Data4: -422314905
   Banks:
   - {fileID: -3547983565346696681}
   IsStream: 1
@@ -1649,7 +1715,34 @@ MonoBehaviour:
   Parameters: []
   MinDistance: 1
   MaxDistance: 20
-  Length: 63157
+  Length: 200072
+--- !u!114 &1030731746594552775
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/NPC/Ronin_Sacrifice
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/NPC/Ronin_Sacrifice
+  Guid:
+    Data1: -159013860
+    Data2: 1128836926
+    Data3: -1429156692
+    Data4: 1281268092
+  Banks:
+  - {fileID: 2066265338496270884}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 3000
 --- !u!114 &1042811578188461984
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1718,10 +1811,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Music/Music_Menu
   Guid:
-    Data1: 1211470873
-    Data2: 1309433447
-    Data3: -414679908
-    Data4: 1288229335
+    Data1: -1025457588
+    Data2: 1091369442
+    Data3: 1601770411
+    Data4: 1757100972
   Banks:
   - {fileID: -3547983565346696681}
   IsStream: 1
@@ -1730,7 +1823,7 @@ MonoBehaviour:
   Parameters: []
   MinDistance: 1
   MaxDistance: 20
-  Length: 68571
+  Length: 489848
 --- !u!114 &1662835433942034135
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1773,10 +1866,10 @@ MonoBehaviour:
   Path: HellBent-FMOD/Build/Desktop/Master.strings.bank
   Name: Master.strings
   StudioPath: bank:/Master.strings
-  lastModified: 639309043356793979
+  lastModified: 639313311304707041
   FileSizes:
   - Name: Desktop
-    Value: 5340
+    Value: 5516
   Exists: 1
 --- !u!114 &2066265338496270884
 MonoBehaviour:
@@ -1793,10 +1886,10 @@ MonoBehaviour:
   Path: HellBent-FMOD/Build/Desktop/Master.bank
   Name: Master
   StudioPath: bank:/Master
-  lastModified: 639309043356758814
+  lastModified: 639313311304675249
   FileSizes:
   - Name: Desktop
-    Value: 984000
+    Value: 1085728
   Exists: 1
 --- !u!114 &2122556550182375229
 MonoBehaviour:
@@ -1920,10 +2013,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Music/Music_Cave
   Guid:
-    Data1: -805555683
-    Data2: 1151995048
-    Data3: -1493960535
-    Data4: -48722692
+    Data1: -1881967
+    Data2: 1203766252
+    Data3: -1968200572
+    Data4: 1668211859
   Banks:
   - {fileID: -3547983565346696681}
   IsStream: 1
@@ -1932,7 +2025,7 @@ MonoBehaviour:
   Parameters: []
   MinDistance: 1
   MaxDistance: 20
-  Length: 58181
+  Length: 293303
 --- !u!114 &3030240066531232263
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2055,10 +2148,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
   Path: event:/Music/Music_Hell
   Guid:
-    Data1: -1225559800
-    Data2: 1256684785
-    Data3: 1769398162
-    Data4: -1847846404
+    Data1: -1812780603
+    Data2: 1304147437
+    Data3: -1776343367
+    Data4: 2091873332
   Banks:
   - {fileID: -3547983565346696681}
   IsStream: 1
@@ -2067,7 +2160,7 @@ MonoBehaviour:
   Parameters: []
   MinDistance: 1
   MaxDistance: 20
-  Length: 60952
+  Length: 332069
 --- !u!114 &3715340403512147460
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2392,6 +2485,33 @@ MonoBehaviour:
   MinDistance: 1
   MaxDistance: 20
   Length: 1800
+--- !u!114 &6130453848206835768
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Music/Music_FinalBoss
+  m_EditorClassIdentifier: FMODUnityEditor::FMODUnity.EditorEventRef
+  Path: event:/Music/Music_FinalBoss
+  Guid:
+    Data1: 1543238120
+    Data2: 1181967669
+    Data3: 1853811895
+    Data4: 2144429155
+  Banks:
+  - {fileID: -3547983565346696681}
+  IsStream: 1
+  Is3D: 0
+  IsOneShot: 0
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 557453
 --- !u!114 &6325234705279132820
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -65,7 +65,7 @@ public abstract class MetaScreen : MonoBehaviour
 
     protected void OpenScreen()
     {
-        if (Current != null && Current != this) Current.Close();
+        if (Current != null && Current != this) Current.Close(true); // handing over: the cursor stays out (the altar's gem rite)
         Current = this;
         gameObject.SetActive(true);
         _openedAt = Time.unscaledTime;
@@ -80,13 +80,21 @@ public abstract class MetaScreen : MonoBehaviour
         _anim = StartCoroutine(CoverSprite != null && MetaUi.Sprite(CoverSprite) != null ? OpenBook() : Fade(true));
     }
 
-    public void Close()
+    public void Close() => Close(false);
+
+    /// <summary>Closes the screen. <paramref name="handingOver"/>: another menu takes the screen straight after (the
+    /// peddler's gem cache opens the reward board), so the game stays paused and the cursor stays out. Locking and
+    /// freeing the cursor in the same frame can leave it hidden.</summary>
+    protected void Close(bool handingOver)
     {
         if (Current != this) return;
         Current = null;
-        Time.timeScale = 1f;
-        Cursor.visible = false;
-        Cursor.lockState = CursorLockMode.Locked;
+        if (!handingOver)
+        {
+            Time.timeScale = 1f;
+            Cursor.visible = false;
+            Cursor.lockState = CursorLockMode.Locked;
+        }
         if (GameplayInputGate.Instance != null) GameplayInputGate.Instance.RestoreWhenReleased(this);
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         OnClosed();

@@ -130,7 +130,6 @@ public class ArrivalTutorial : MonoBehaviour
         _player.position = ground;
         Play(ImpactState, 0.05f);
         _floorY = floor.y;
-        _standY = ground.y;
         _holdAboveFloor = true; // lying and getting up, the pose would sink him into the floor
         EnemyFx.Impact(floor, 3.2f, new Color(0.85f, 0.4f, 0.25f, 1f));
         EnemyFx.GroundCrack(floor, 2.6f);
@@ -424,9 +423,10 @@ public class ArrivalTutorial : MonoBehaviour
     }
     #endregion
 
-    #region Keeping him above the floor
-    // The lying and getting-up clips put his body lower than his feet; while they play, he's lifted just enough
-    // that no part of him is under the floor. Done after the animation has posed him, every frame.
+    #region Keeping him on the floor
+    // The lying and getting-up clips don't hold his body where his feet are: some sink him into the floor, others leave
+    // him lying in the air. While they play he's moved, up or down, so the lowest part of him rests on the floor. Done
+    // after the animation has posed him, every frame.
     private static readonly HumanBodyBones[] Limbs =
     {
         HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.Head,
@@ -434,10 +434,17 @@ public class ArrivalTutorial : MonoBehaviour
         HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.LeftLowerArm, HumanBodyBones.RightLowerArm,
         HumanBodyBones.LeftHand, HumanBodyBones.RightHand,
     };
-    private const float BodyThickness = 0.1f; // bones run through the middle of the limbs
+    // Bones run through the middle of the body: how far each one's surface is below it (an ankle above the sole, the
+    // armoured back behind the spine, a hand's thickness).
+    private static float Thickness(HumanBodyBones bone) =>
+        bone == HumanBodyBones.LeftFoot || bone == HumanBodyBones.RightFoot ? 0.16f
+        : bone == HumanBodyBones.Hips || bone == HumanBodyBones.Spine || bone == HumanBodyBones.Chest ? 0.16f
+        : bone == HumanBodyBones.Head ? 0.13f
+        : bone == HumanBodyBones.LeftHand || bone == HumanBodyBones.RightHand ? 0.05f
+        : 0.08f;
 
     private bool _holdAboveFloor;
-    private float _floorY, _standY;
+    private float _floorY;
 
     private void LateUpdate()
     {
@@ -447,12 +454,12 @@ public class ArrivalTutorial : MonoBehaviour
             foreach (HumanBodyBones limb in Limbs)
             {
                 Transform bone = _animator.GetBoneTransform(limb);
-                if (bone != null) lowest = Mathf.Min(lowest, bone.position.y);
+                if (bone != null) lowest = Mathf.Min(lowest, bone.position.y - Thickness(limb));
             }
             if (lowest < float.MaxValue)
             {
                 Vector3 at = _player.position;
-                at.y = Mathf.Max(_standY, _floorY + BodyThickness - (lowest - at.y));
+                at.y += _floorY - lowest; // the lowest of him onto the floor, from above or below
                 _player.position = at;
             }
         }

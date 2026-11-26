@@ -49,6 +49,26 @@ public class RunTracker : MonoBehaviour
 
     /// <summary>How many times this run the worn accessory has made its pick for the player.</summary>
     public int AccessoryUses;
+
+    /// <summary>What the knight gave the blood altar this run (one offering a run, see <see cref="BloodAltarUI"/>), and
+    /// whether the Rare gauntlet the stamina offering promised is still owed.</summary>
+    public enum Pact { None, Health, Mana, Stamina }
+    public Pact BloodPact { get; private set; }
+    public bool RareGauntletOwed { get; private set; }
+
+    public void MakePact(Pact pact)
+    {
+        BloodPact = pact;
+        RareGauntletOwed = pact == Pact.Stamina;
+    }
+
+    /// <summary>The stamina offering: true once, for the next gauntlet chest opened.</summary>
+    public bool TakeRareGauntlet()
+    {
+        if (!RareGauntletOwed) return false;
+        RareGauntletOwed = false;
+        return true;
+    }
     private float _started;
     private float _inkRemainder;
 
@@ -91,6 +111,8 @@ public class RunTracker : MonoBehaviour
         Active = true;
         Kills = Rooms = Bosses = InkEarned = Depth = 0;
         AccessoryUses = 0;
+        BloodPact = Pact.None;
+        RareGauntletOwed = false;
         _inkRemainder = 0f;
         RevivesLeft = Mathf.RoundToInt(MetaCatalog.Amount(MetaCatalog.PageEffect.Revive));
         Obols = AccessoryEffects.StartingObols(); // the Ferryman's Purse
@@ -125,6 +147,8 @@ public class RunTracker : MonoBehaviour
         public bool valid;
         public int kills, rooms, bosses, inkEarned, depth, revivesLeft, accessoryUses, statRewardsThisLevel, obols, seed;
         public float seconds, inkRemainder;
+        public int bloodPact;
+        public bool rareGauntletOwed;
     }
 
     public RunSnapshot Snapshot() => new RunSnapshot
@@ -133,6 +157,7 @@ public class RunTracker : MonoBehaviour
         kills = Kills, rooms = Rooms, bosses = Bosses, inkEarned = InkEarned, depth = Depth,
         revivesLeft = RevivesLeft, accessoryUses = AccessoryUses, statRewardsThisLevel = StatRewardsThisLevel, obols = Obols, seed = Seed,
         seconds = Time.time - _started, inkRemainder = _inkRemainder,
+        bloodPact = (int)BloodPact, rareGauntletOwed = RareGauntletOwed,
     };
 
     /// <summary>Drops the run without recording it (New Game erased the game it belonged to).</summary>
@@ -151,6 +176,8 @@ public class RunTracker : MonoBehaviour
         StatRewardsThisLevel = s.statRewardsThisLevel;
         Obols = s.obols;
         if (s.seed != 0) Seed = s.seed; // older saves had none: keep the one this load rolled
+        BloodPact = (Pact)s.bloodPact;
+        RareGauntletOwed = s.rareGauntletOwed;
         _inkRemainder = s.inkRemainder;
         _started = Time.time - s.seconds;
     }

@@ -187,7 +187,7 @@ public class ShopUI : HellScreen
                 break;
             case Ware.Cache:
                 // The reward screen is its own: leave the stall for it.
-                Close();
+                Close(handingOver: RewardMenuManager.Instance != null);
                 if (RewardMenuManager.Instance != null) RewardMenuManager.Instance.OpenRewardMenu();
                 return;
         }

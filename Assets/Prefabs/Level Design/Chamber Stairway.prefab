@@ -1411,6 +1411,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1828024402574188077, guid: 1961632ea41c53947a774c84e43d99ef, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4905473673501367384}
+    - targetCorrespondingSourceObject: {fileID: 1828024402574188077, guid: 1961632ea41c53947a774c84e43d99ef, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1952315882011805671}
   m_SourcePrefab: {fileID: 100100000, guid: 1961632ea41c53947a774c84e43d99ef, type: 3}
 --- !u!1 &3114867532466632486 stripped
 GameObject:
@@ -1438,6 +1441,26 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 4, y: 0.4, z: 8}
   m_Center: {x: -2, y: -0.1, z: 4}
+--- !u!114 &1952315882011805671
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3114867532466632486}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e3fdca004f2d45fe8abbed571a8abd5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshModifier
+  m_SerializedVersion: 0
+  m_OverrideArea: 0
+  m_Area: 0
+  m_OverrideGenerateLinks: 0
+  m_GenerateLinks: 0
+  m_IgnoreFromBuild: 1
+  m_ApplyToChildren: 1
+  m_AffectedAgents: ffffffff
 --- !u!4 &4347916458506474304 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1023073569370176075, guid: 1961632ea41c53947a774c84e43d99ef, type: 3}

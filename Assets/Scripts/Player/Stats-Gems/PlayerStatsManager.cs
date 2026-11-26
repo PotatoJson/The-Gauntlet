@@ -214,6 +214,8 @@ public class PlayerStatsManager : MonoBehaviour
         if (damage > 0f) yield return new GemModifier { StatType = StatModifierType.PhysicalDamage, MathType = ModifierMathType.Percentage, Amount = damage };
         if (stamina > 0f) yield return new GemModifier { StatType = StatModifierType.MaxStamina, MathType = ModifierMathType.Flat, Amount = stamina };
         if (mana > 0f) yield return new GemModifier { StatType = StatModifierType.MaxMana, MathType = ModifierMathType.Flat, Amount = mana };
+        // And what was given to the blood altar, for the rest of the run.
+        foreach (GemModifier pact in BloodAltarUI.PactModifiers()) yield return pact;
     }
 
     /// <summary>What a blow from one hand does: its own gauntlet's damage, and everything that adds to the player's (gems,

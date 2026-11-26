@@ -5,6 +5,16 @@ public class BiterEnemy : BaseEnemy
     [Header("Biter Enemy Settings")]
     [SerializeField] private float biteRange = 2.5f;
 
+    [Header("Bleeding")]
+    [Tooltip("A bite that lands makes the knight bleed: this much health a second (scaled with the level's damage)...")]
+    [SerializeField] private float bleedPerSecond = 3f;
+    [Tooltip("...for this long. Another bite starts it over.")]
+    [SerializeField] private float bleedSeconds = 4f;
+    [Tooltip("Blood thrown out where a bite lands.")]
+    [SerializeField] private GameObject biteBloodFx;
+    [Tooltip("Drips off the knight while he bleeds.")]
+    [SerializeField] private GameObject bleedFx;
+
     private float aiDecisionTimer;
     private float aiDecisionInterval = 0.4f;
 
@@ -95,6 +105,14 @@ public class BiterEnemy : BaseEnemy
     {
         EnemyFx.Bite(transform.TransformPoint(lightAttackHitboxOffset) + Vector3.up * 0.2f);
         FMODUnity.RuntimeManager.PlayOneShot("event:/Enemies/Biter_Bite", transform.position);
+    }
+
+    protected override void OnLightAttackLanded()
+    {
+        if (playerHealth == null) return;
+        Vector3 chest = playerHealth.transform.position + Vector3.up * 1.1f;
+        if (biteBloodFx != null) Destroy(Instantiate(biteBloodFx, chest, Quaternion.LookRotation(chest - transform.position)), 2f);
+        playerHealth.Bleed(bleedPerSecond * DamageScale, bleedSeconds, gameObject, bleedFx);
     }
 
     public void OnDieAnimationEnd()

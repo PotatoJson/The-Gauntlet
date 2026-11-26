@@ -5,12 +5,13 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
-/// Something in the Library the knight can walk up to: the Scribe (the Codex), the Binder (accessories) or the
-/// hellgate. In reach, the prompt shows and an NPC turns to him and says a line over its head; Interact opens its screen.
+/// Something the knight can walk up to: in the Library the Scribe (the Codex), the Binder (accessories) or the hellgate;
+/// in the rest stop before Brutus the fallen knight (Interact: another word) and the ronin (Interact: the blood altar).
+/// In reach, the prompt shows and an NPC turns to him and says a line over its head; Interact opens its screen.
 /// </summary>
 public class LobbyInteractable : MonoBehaviour
 {
-    public enum Kind { Scribe, Binder, Gate, Compendium }
+    public enum Kind { Scribe, Binder, Gate, Compendium, Knight, Ronin }
 
     public Kind kind;
     [SerializeField] private GameObject promptPrefab;
@@ -30,6 +31,10 @@ public class LobbyInteractable : MonoBehaviour
     private Coroutine _speaking;
     private float _baseYaw;
     private static int _lineIndex;
+    private int _said;
+    private const string RoninGreet = "event:/NPC/Ronin_Greet";
+
+    private bool Talks => kind != Kind.Gate && kind != Kind.Compendium;
 
     private void Start()
     {
@@ -41,7 +46,7 @@ public class LobbyInteractable : MonoBehaviour
             _promptText = _prompt.GetComponentInChildren<TMP_Text>();
             _prompt.SetActive(false);
         }
-        if (kind == Kind.Scribe || kind == Kind.Binder) BuildBubble();
+        if (Talks) BuildBubble();
     }
 
     private void OnDestroy()
@@ -61,7 +66,7 @@ public class LobbyInteractable : MonoBehaviour
         _bubbleGroup = strip.gameObject.AddComponent<CanvasGroup>();
         _bubbleGroup.alpha = 0f;
         _bubble = MetaUi.Text("Words", strip.transform, Vector2.zero, new Vector2(560f, 200f), 27f, TextAlignmentOptions.Center);
-        _bubble.color = kind == Kind.Scribe ? new Color(1f, 0.75f, 0.45f) : new Color(1f, 0.88f, 0.6f);
+        _bubble.color = kind == Kind.Scribe ? new Color(1f, 0.75f, 0.45f) : kind == Kind.Ronin ? new Color(1f, 0.55f, 0.5f) : new Color(1f, 0.88f, 0.6f);
         _bubble.text = "";
     }
 
@@ -81,6 +86,7 @@ public class LobbyInteractable : MonoBehaviour
             _inRange = inRange;
             if (_prompt != null) _prompt.SetActive(inRange);
             if (inRange && _bubble != null) Say(NextLine());
+            if (inRange && kind == Kind.Ronin) FMODUnity.RuntimeManager.PlayOneShot(RoninGreet, transform.position);
         }
 
         if (_prompt != null && _inRange)
@@ -110,6 +116,7 @@ public class LobbyInteractable : MonoBehaviour
 
     private void Use()
     {
+        if (kind == Kind.Knight) { Say(NextLine()); return; } // nothing to open: he just says more
         if (_prompt != null) _prompt.SetActive(false);
         _inRange = false;
         switch (kind)
@@ -118,11 +125,14 @@ public class LobbyInteractable : MonoBehaviour
             case Kind.Binder: BinderyUI.Open(); break;
             case Kind.Compendium: CompendiumUI.Open(); break;
             case Kind.Gate: DescendUI.Open(() => GetComponent<GatePortal>()?.Descend()); break;
+            case Kind.Ronin: BloodAltarUI.Open(); break;
         }
     }
 
     private string NextLine()
     {
+        // The rest stop's two say their three lines in turn, the first one first.
+        if (kind == Kind.Knight || kind == Kind.Ronin) return MetaUi.L($"Meta_{kind}_Hi_{_said++ % 3 + 1}");
         string who = kind == Kind.Scribe ? "Scribe" : "Binder";
         // The first time, an introduction; after a run, a word about it; otherwise one of the idle lines.
         string metKey = "Meta_Met_" + who;
@@ -145,7 +155,7 @@ public class LobbyInteractable : MonoBehaviour
 
     private IEnumerator Speak(string line)
     {
-        Speaker voice = kind == Kind.Scribe ? Speaker.Shrine : Speaker.Brutus; // an airy voice, and a gruff one
+        Speaker voice = kind == Kind.Scribe ? Speaker.Shrine : kind == Kind.Knight ? Speaker.Echo : Speaker.Brutus; // airy, hollow, gruff
         _bubble.text = line;
         _bubble.fontSize = 27f * UiSize.Scale(UiSize.Kind.Subtitle);
         _bubble.maxVisibleCharacters = 0;

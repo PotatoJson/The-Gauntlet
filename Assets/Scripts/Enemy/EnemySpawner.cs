@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using DG.Tweening;
 using UnityEngine;
 
 [System.Serializable]
@@ -55,6 +56,10 @@ public class ChamberData
     [Tooltip("The Animator for the door that opens when this chamber is cleared.")]
     public List<Animator> chamberDoorAnimators = new List<Animator>();
     public string doorOpenTrigger = "OpenDoor";
+    [Tooltip("Gates that shut when the player steps into this chamber: the ways into a route they've now turned down " +
+             "(in the Dungeon, the maze and the parkour each shut the other's four gates). They close back to where they " +
+             "stand in the scene.")]
+    public List<Animator> shutOnEnter = new List<Animator>();
 
     [Header("Chamber Reward")]
     [Tooltip("Drag the deactivated ChamberRewardTrigger for this room here.")]
@@ -127,6 +132,40 @@ public class EnemySpawner : MonoBehaviour
         return enemy;
     }
 
+    // Where each gate that can shut again stands closed: as it was placed in the scene, before anything opened it.
+    private readonly Dictionary<Animator, (Vector3 position, Quaternion rotation)> _shutPose =
+        new Dictionary<Animator, (Vector3, Quaternion)>();
+
+    private void Awake()
+    {
+        foreach (ChamberData chamber in chambers)
+            foreach (Animator gate in chamber.shutOnEnter)
+                if (gate != null) _shutPose[gate] = (gate.transform.localPosition, gate.transform.localRotation);
+    }
+
+    /// <summary>Shuts the gates this chamber closes behind a choice of route. Instant when a save is being put back.</summary>
+    private void ShutOtherRoutes(ChamberData chamber, bool instant)
+    {
+        bool any = false;
+        foreach (Animator gate in chamber.shutOnEnter)
+        {
+            if (gate == null || !gate.enabled || !_shutPose.TryGetValue(gate, out var shut)) continue;
+            gate.enabled = false; // its clip would hold it open
+            Transform t = gate.transform;
+            t.DOKill();
+            if (instant)
+            {
+                t.localPosition = shut.position;
+                t.localRotation = shut.rotation;
+                continue;
+            }
+            t.DOLocalMove(shut.position, 0.8f).SetEase(Ease.InQuad);
+            t.DOLocalRotateQuaternion(shut.rotation, 0.8f).SetEase(Ease.InQuad);
+            if (!any) FMODUnity.RuntimeManager.PlayOneShot("event:/Environment/Gate_Open", t.position);
+            any = true;
+        }
+    }
+
     private void Start()
     {
         // Setup triggers for each chamber or spawn initial ones immediately
@@ -176,6 +215,7 @@ public class EnemySpawner : MonoBehaviour
     public void OnChamberTriggerEntered(ChamberData chamber)
     {
         // The listener will call this when the player steps into the trigger
+        ShutOtherRoutes(chamber, false); // stepping in is choosing this route
         if (chamber.hasSpawned || chamber.isCleared) return;
 
         SpawnChamberEnemies(chamber);
@@ -394,6 +434,7 @@ public class EnemySpawner : MonoBehaviour
         }
 
         ChamberData chamber = chambers[chamberIndex];
+        if (chamber.isCleared) return; // already done: clearing again would put its reward back for a second claim
         // Clear all enemies in the chamber
         foreach (GameObject enemy in chamber.activeEnemies)
         {
@@ -452,6 +493,12 @@ public class EnemySpawner : MonoBehaviour
                 // A second at a time: the wait for the exit time, the transition, then the clip.
                 for (int step = 0; step < 20 && SaveManager.IsMoving(doorAnim); step++) doorAnim.Update(1f);
             }
+            // A route reward already taken (chamber 2's): its gates stay open. Which one isn't saved, so both open here and
+            // the next room's restore shuts the route not taken.
+            if (!rewardStillAvailable && chamber.chamberRewardObject != null)
+                foreach (ChamberRewardTrigger reward in chamber.chamberRewardObject.GetComponentsInChildren<ChamberRewardTrigger>(true))
+                    reward.OpenGates(true);
+            ShutOtherRoutes(chamber, true); // a route taken stays taken
 
             if (chamber.chamberRewardObject != null)
             {
@@ -475,7 +522,9 @@ public class EnemySpawner : MonoBehaviour
 
             if (!clearedNames.Contains(chamber.chamberName)) clearedNames.Add(chamber.chamberName);
 
-            bool rewardWaiting = chamber.chamberRewardObject != null && chamber.chamberRewardObject.activeSelf;
+            // A group of rewards (chamber 2's, one per route) is waiting only while one of them is still there.
+            bool rewardWaiting = chamber.chamberRewardObject != null && chamber.chamberRewardObject.activeSelf
+                                 && chamber.chamberRewardObject.GetComponentInChildren<ChamberRewardTrigger>() != null;
             if (rewardWaiting && !unclaimedRewardNames.Contains(chamber.chamberName))
             {
                 unclaimedRewardNames.Add(chamber.chamberName);

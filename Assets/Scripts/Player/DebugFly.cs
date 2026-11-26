@@ -102,4 +102,20 @@ public class DebugFly : MonoBehaviour
         Vector3 facing = Vector3.ProjectOnPlane(direction, Vector3.up);
         if (facing.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(facing);
     }
+
+    // The camera follows and turns from PlayerMovement's LateUpdate, which is off while flying (and so is its input map),
+    // so feed it from here: the mouse or the right stick, nothing while a menu has the input.
+    private void LateUpdate()
+    {
+        if (PlayerCamera.Instance == null) return;
+        Vector2 look = Vector2.zero;
+        bool mouse = false;
+        if (GameplayInputGate.Instance == null || !GameplayInputGate.Instance.IsSuspended)
+        {
+            if (Mouse.current != null) look = Mouse.current.delta.ReadValue();
+            mouse = look.sqrMagnitude > 0f;
+            if (!mouse && Gamepad.current != null) look = Gamepad.current.rightStick.ReadValue();
+        }
+        PlayerCamera.Instance.HandleAllCameraActions(look, mouse);
+    }
 }
