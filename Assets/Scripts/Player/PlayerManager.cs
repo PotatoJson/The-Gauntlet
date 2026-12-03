@@ -30,6 +30,7 @@ public class PlayerManager : MonoBehaviour
     public Vector3 MoveDirectionIntent;
     public bool IsLockedOn;
     public bool HasBufferedAttack;
+    [System.NonSerialized] public bool ThrowQueued; // a fireball cast during a roll: the roll ends early into the throw
     public bool CanCancelAttack;
     public bool RequestBufferClear;
     public bool CarryMomentum;

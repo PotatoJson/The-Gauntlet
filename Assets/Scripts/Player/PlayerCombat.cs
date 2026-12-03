@@ -181,6 +181,7 @@ public class PlayerCombat : MonoBehaviour
         if (_rightSkillCooldownTimer > 0) _rightSkillCooldownTimer -= PlayerClock.deltaTime;
 
         RecoverFromCutOffAttack();
+        TickFireThrow();
 
         if(_stateManager.RequestBufferClear)
         {
@@ -393,10 +394,12 @@ public class PlayerCombat : MonoBehaviour
     #region skill Handling
     private void AttemptSkillCast(bool isLeftGauntlet)
     {
+        RunTimeGauntlet targetGauntlet = isLeftGauntlet ? _statsManager.SecondaryGauntlet : _statsManager.PrimaryGauntlet;
+        if (IsFireball(targetGauntlet)) { TryFireCast(isLeftGauntlet, targetGauntlet); return; }
+
         PlayerState currentState = _stateManager.GetCurrentState();
         if (currentState != PlayerState.Idle && currentState != PlayerState.Walking) return;
-
-        RunTimeGauntlet targetGauntlet = isLeftGauntlet ? _statsManager.SecondaryGauntlet : _statsManager.PrimaryGauntlet;
+        if (_fireReleaseAt > 0f || _rollThrowQueued) return; // a fireball's still in the hand
 
         if (targetGauntlet == null || targetGauntlet.ActiveSkillGem == null) return;
         if (targetGauntlet.ActiveSkillGem.IsPassive) return; // nothing to cast, and it must not cost mana
@@ -487,16 +490,129 @@ public class PlayerCombat : MonoBehaviour
 
                 projectileScript.CastFrom(_castingRight ? _rightHitbox : _leftHitbox, currentElement, PassiveFor(_castingRight), _currentlyCastingGauntlet.ActiveSkillTier);
                 projectileScript.Initialize(_statsManager.DamageOf(_castingRight) * GemTierInfo.SkillDamageMultiplier(_currentlyCastingGauntlet.ActiveSkillTier), _statsManager.CurrentMaxPoise, currentTarget);
-
-                if (projectileScript is FireballProjectile fireball)
-                {
-                    fireball.AttachFeedingVFX(_currentSpawnPoint);
-                }
             }
         }
 
         _currentlyCastingGauntlet = null;
         _currentSpawnPoint = null;
+    }
+
+    // ---- The fireball: small and quick, thrown from the palm standing, on the move, out of a roll, or cutting a swing
+    // short. Its own path, not the other skills' cast states: it's released and ended by these timers, not by events.
+    private const float FireCooldown = 0.5f; // per hand
+    private const float FireRelease = 0.13f; // into the throw, as it leaves the palm
+    private const float FireRecover = 0.4f;  // a standing throw hands back by then
+    private float _leftFireReady, _rightFireReady;
+    private float _fireReleaseAt = -1f, _fireEndAt = -1f, _castLayerUntil = -1f;
+    private bool _fireLeft, _fireStanding, _rollThrowQueued;
+    private int _castLayer = -1;
+
+    private static bool IsFireball(RunTimeGauntlet g) => g != null && g.ActiveSkillGem != null && !g.ActiveSkillGem.IsPassive
+        && g.ActiveSkillGem.Category == SkillCategory.Projectile && g.Element == ElementType.Fire;
+
+    private void TryFireCast(bool left, RunTimeGauntlet gauntlet)
+    {
+        PlayerState state = _stateManager.GetCurrentState();
+        bool moving = state == PlayerState.Walking || state == PlayerState.Running;
+        bool rolling = state == PlayerState.Dodging && _movement.IsRolling;
+        // A swing once it's landed, or a throw's follow-through (the other hand's, or this one's once it's cooled down).
+        bool swinging = state == PlayerState.Attacking && _stateManager.CanCancelAttack && (_currentAttackNode != null || _fireEndAt > 0f);
+        if (state != PlayerState.Idle && !moving && !rolling && !swinging) return;
+        if (_fireReleaseAt > 0f || _rollThrowQueued) return; // one throw at a time
+        if (PlayerClock.time < (left ? _leftFireReady : _rightFireReady)) return;
+        if (!_manaScript.HasEnoughMana(_manaScript.SkillCost)) return;
+        _manaScript.ConsumeMana(_manaScript.SkillCost);
+        if (left) _leftFireReady = PlayerClock.time + FireCooldown; else _rightFireReady = PlayerClock.time + FireCooldown;
+
+        _currentlyCastingGauntlet = gauntlet;
+        _castingRight = !left;
+        _currentSpawnPoint = left ? _leftSkillSpawnPoint : _rightSkillSpawnPoint;
+        _fireLeft = left;
+        ConsumeBuffer();
+
+        if (rolling) { _rollThrowQueued = _stateManager.ThrowQueued = true; return; } // thrown as he comes up out of it
+
+        if (moving)
+        {
+            // The arms throw; the legs keep going.
+            if (_castLayer < 0) _castLayer = _animator.GetLayerIndex("Cast");
+            _animator.Play("Fire_PalmThrow_" + (left ? "L" : "R"), _castLayer, 0f);
+            _castLayerUntil = PlayerClock.time + FireRecover + 0.05f;
+            _fireStanding = false;
+            _fireReleaseAt = PlayerClock.time + FireRelease;
+            return;
+        }
+
+        if (swinging)
+        {
+            DisarmTargetHitbox();
+            CancelHeavyWindUp();
+            _currentAttackNode = null;
+            _canCombo = false;
+        }
+        StartFireThrow("Fire_PalmThrow_", swinging ? 0.06f : 0.08f);
+    }
+
+    private void StartFireThrow(string state, float fade)
+    {
+        ForceSnapToLockOn();
+        _stateManager.CarryMomentum = false;
+        _stateManager.CanCancelAttack = false;
+        _stateManager.SetPlayerState(PlayerState.Attacking);
+        _comboQueued = true; // a cut swing's EndAttack, still fading out, mustn't end the throw
+        _animator.CrossFadeInFixedTime(state + (_fireLeft ? "L" : "R"), fade, 0, 0f);
+        _fireStanding = true;
+        _fireReleaseAt = PlayerClock.time + FireRelease;
+        _fireEndAt = PlayerClock.time + FireRecover;
+    }
+
+    private void TickFireThrow()
+    {
+        PlayerState state = _stateManager.GetCurrentState();
+
+        if (_rollThrowQueued && !_movement.IsRolling)
+        {
+            _rollThrowQueued = _stateManager.ThrowQueued = false;
+            if (state == PlayerState.Idle || state == PlayerState.Walking || state == PlayerState.Running)
+            {
+                bool stepped = PlayerClock.time - _movement.LastStep < 0.5f; // a Swift gauntlet's quick step, not a roll
+                StartFireThrow(stepped ? "Fire_PalmThrow_" : "Fire_RollThrow_", 0.1f);
+                _stateManager.CurrentLungeSpeed = 4f; // a little of the roll's way carries into it
+            }
+            else _currentlyCastingGauntlet = null; // knocked out of the roll: no throw (the mana's spent)
+        }
+
+        if (_fireReleaseAt > 0f && PlayerClock.time >= _fireReleaseAt)
+        {
+            _fireReleaseAt = -1f;
+            bool cut = _healthScript.IsDead || (_fireStanding ? state != PlayerState.Attacking
+                : state == PlayerState.Staggered || state == PlayerState.Dodging || state == PlayerState.Trapped);
+            if (cut) _currentlyCastingGauntlet = null;
+            else
+            {
+                ExecuteSkillSpawn();
+                if (_fireStanding) _stateManager.CanCancelAttack = _canCombo = true; // the follow-through: free to roll, swing or throw
+            }
+        }
+
+        if (_fireEndAt > 0f && PlayerClock.time >= _fireEndAt)
+        {
+            _fireEndAt = -1f;
+            if (_currentAttackNode == null) // not taken over by a swing, which owns these now
+            {
+                _comboQueued = _canCombo = false;
+                _stateManager.CanCancelAttack = false;
+                if (state == PlayerState.Attacking) _stateManager.SetPlayerState(PlayerState.Idle);
+            }
+        }
+
+        if (_castLayer >= 0)
+        {
+            bool on = PlayerClock.time < _castLayerUntil
+                      && (state == PlayerState.Walking || state == PlayerState.Running || state == PlayerState.Idle);
+            float w = Mathf.MoveTowards(_animator.GetLayerWeight(_castLayer), on ? 1f : 0f, PlayerClock.deltaTime / (on ? 0.05f : 0.12f));
+            _animator.SetLayerWeight(_castLayer, w);
+        }
     }
 
     #endregion

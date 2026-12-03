@@ -657,7 +657,7 @@ public class PlayerMovement : MonoBehaviour
 
         // Early Roll Cancel for smooth running / smooth attack
 
-        if (normalizedTime >= _combatRollCancel && _stateManager.HasBufferedAttack)
+        if (normalizedTime >= _combatRollCancel && (_stateManager.HasBufferedAttack || _stateManager.ThrowQueued))
         {
             ExitRollEarly();
             return;
