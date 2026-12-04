@@ -118,6 +118,13 @@ public class PlayerStatsManager : MonoBehaviour
             }
         }
 
+        DraggableGem infusion = gManager.InfusionSlot != null ? gManager.InfusionSlot.GetComponentInChildren<DraggableGem>(true) : null;
+        if (infusion != null && infusion.LinkedGemData is StatGemData infusionData && infusionData.IsInfusion)
+        {
+            newGauntlet.InfusionGem = infusionData;
+            newGauntlet.InfusionGemTier = infusion.Tier;
+        }
+
         for (int i = 0; i < gManager.currentActiveSlots; i++)
         {
             if (i >= gManager.fingerSlots.Count) break;

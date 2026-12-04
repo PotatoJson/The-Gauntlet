@@ -1,41 +1,22 @@
 using UnityEngine;
-using System.Collections.Generic;
 
+/// <summary>Ice: a slightly slower ball whose hit leaves frost (each stack slows; enough of them freeze).</summary>
 public class IceProjectile : BaseSkillProjectile
 {
-    [Header("Ice Settings")]
+    [Header("Ice")]
     [Tooltip("Frost stacks it leaves: each slows a little, ten freeze (FrostStatus)")]
-    public int frostStacks = 4;
-    public GameObject pierceVFX;
+    public int frostStacks = 3;
 
-    private HashSet<BaseEnemy> _alreadyHit = new HashSet<BaseEnemy>();
-
-    protected override void OnTriggerEnter(Collider other)
+    protected override bool Strike(BaseEnemy enemy)
     {
-        if (other.CompareTag("Player")) return;
-        if (other.TryGetComponent<BaseEnemy>(out BaseEnemy enemyScript))
+        Hit(enemy, _calculatedDamage, ElementReactions.SkillHits);
+        if (!enemy.IsDead())
         {
-            if (!enemyScript.IsDead() && _alreadyHit.Add(enemyScript))
-            {
-                Hit(enemyScript, _calculatedDamage, ElementReactions.SkillHits);
-                if (!enemyScript.IsDead())
-                {
-                    StatusManager status = StatusManager.For(enemyScript);
-                    FrostStatus frost = status.Get<FrostStatus>();
-                    if (frost == null) { frost = new FrostStatus(TierStrength); status.ApplyStatus(frost); }
-                    frost.AddStacks(enemyScript, frostStacks, AttackPassiveEffects.FreezeAt(Gem));
-                }
-
-                if (pierceVFX != null)
-                {
-                    Instantiate(pierceVFX, other.transform.position, Quaternion.identity);
-                }
-
-            }
+            StatusManager status = StatusManager.For(enemy);
+            FrostStatus frost = status.Get<FrostStatus>();
+            if (frost == null) { frost = new FrostStatus(TierStrength); status.ApplyStatus(frost); }
+            frost.AddStacks(enemy, frostStacks, AttackPassiveEffects.FreezeAt(Gem));
         }
-        else if (other.gameObject.layer == LayerMask.NameToLayer("Environment"))
-        {
-            Destroy(gameObject);
-        }
+        return false;
     }
 }

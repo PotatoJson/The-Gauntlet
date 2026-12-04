@@ -155,7 +155,6 @@ public class GauntletInteractable : MonoBehaviour
         if (!_shaped)
         {
             _shaped = true;
-            AccessoryEffects.ShapeGauntlets(this);
             // The blood altar's stamina offering: this chest's choice is Rare or better.
             if (GauntletPrefabB != null && RunTracker.Instance != null && RunTracker.Instance.TakeRareGauntlet())
             {

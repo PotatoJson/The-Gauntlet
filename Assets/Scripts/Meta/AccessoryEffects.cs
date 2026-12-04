@@ -5,7 +5,7 @@ using UnityEngine;
 /// What the worn accessory does to a run. Each one bends a single roll and leaves the rest of the run to chance, and its
 /// rank makes that one result better rather than repeating it:
 ///  - Quill / Seal / Locket: the first skill gem of the run is theirs, at tier 1 / 2 / 3. Later ones are random.
-///  - Sigils: the first gauntlet chest opened offers their element, at least Common / Rare / UltraRare.
+///  - Sigils: the first gem reward board offers their element's infusion, at tier 1 / 2 / 3.
 ///  - Gambler's Die: each cleared room may roll a six, a burst of Soul Ink (the chance and the pot grow with rank).
 ///  - Bookmark: one more gem on the first stat-gem reward of each level / on every reward / two more on every reward.
 ///  - Ferryman's Purse: the run starts with 40 / 80 / 130 Obols for the peddler.
@@ -56,31 +56,22 @@ public static class AccessoryEffects
         return null;
     }
 
-    /// <summary>The first gauntlet chest the player opens: a Sigil puts its element among the two, at least as rare as
-    /// its rank allows (Common, Rare, UltraRare).</summary>
-    public static void ShapeGauntlets(GauntletInteractable chest)
+    /// <summary>A gem reward board: the first of the run offers a Sigil's infusion, arriving at its rank's tier.</summary>
+    public static GameObject PickInfusion(out int tier)
     {
-        if (chest.PossibleGauntlets == null || chest.PossibleGauntlets.Count < 2) return; // the tutorial's chest
+        tier = 0;
         MetaCatalog.Accessory sigil = Ready(MetaCatalog.AccessoryEffect.Element);
-        if (sigil == null || !System.Enum.TryParse(sigil.Target, out ElementType element)) return;
+        if (sigil == null || !System.Enum.TryParse(sigil.Target, out ElementType element) || PersistentEquipment.Instance == null) return null;
 
-        GauntletRarity floor = (GauntletRarity)Mathf.Clamp(Rank(sigil) - 1, 0, (int)GauntletRarity.UltraRare);
-        if (ElementOf(chest.GauntletPrefabA) == element)
+        foreach (GameObject p in PersistentEquipment.Instance.masterGemDatabase)
         {
-            if (chest.RarityA < floor) chest.RarityA = floor;
+            DraggableGem gem = p != null ? p.GetComponentInChildren<DraggableGem>(true) : null;
+            if (gem == null || !(gem.LinkedGemData is StatGemData data) || data.Infusion != element) continue;
+            tier = Rank(sigil);
+            Used(sigil);
+            return p;
         }
-        else
-        {
-            if (ElementOf(chest.GauntletPrefabB) != element)
-            {
-                GameObject match = FindGauntlet(chest.PossibleGauntlets, element);
-                if (match == null && PersistentEquipment.Instance != null) match = FindGauntlet(PersistentEquipment.Instance.masterGauntletDatabase, element);
-                if (match == null) return;
-                chest.GauntletPrefabB = match;
-            }
-            if (chest.RarityB < floor) chest.RarityB = floor;
-        }
-        Used(sigil);
+        return null;
     }
 
     /// <summary>The Codex's Fortune page: each rank gives a chance for a rolled gauntlet to come up one rarity better.</summary>
@@ -89,20 +80,6 @@ public static class AccessoryEffects
         float chance = MetaCatalog.Amount(MetaCatalog.PageEffect.Fortune);
         if (rolled == GauntletRarity.UltraRare || Random.value >= chance) return rolled;
         return (GauntletRarity)((int)rolled + 1);
-    }
-
-    private static ElementType? ElementOf(GameObject gauntletPrefab)
-    {
-        if (gauntletPrefab == null) return null;
-        GauntletManager m = gauntletPrefab.GetComponentInChildren<GauntletManager>(true);
-        return m != null && m.LinkedGauntletData != null ? m.LinkedGauntletData.Element : (ElementType?)null;
-    }
-
-    private static GameObject FindGauntlet(List<GameObject> prefabs, ElementType element)
-    {
-        if (prefabs == null) return null;
-        foreach (GameObject p in prefabs) if (ElementOf(p) == element) return p;
-        return null;
     }
 
     /// <summary>The Gambler's Die, on every cleared room: a chance (20 / 25 / 33%) of a six, paying 30 / 45 / 60 ink.</summary>

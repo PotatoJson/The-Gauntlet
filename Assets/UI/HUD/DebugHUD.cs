@@ -21,7 +21,7 @@ public class DebugHUD : MonoBehaviour
     public InventoryManager inventoryManager;
     public PlayerStatsManager statsManager;
 
-    [Tooltip("One 'Spawn gauntlet' button per prefab (the five elemental gauntlets).")]
+    [Tooltip("One 'Spawn gauntlet' button per prefab (Guard, Swift and any new style).")]
     public GameObject[] gauntletPrefabs = new GameObject[0];
 
     [Header("Test Gems")]

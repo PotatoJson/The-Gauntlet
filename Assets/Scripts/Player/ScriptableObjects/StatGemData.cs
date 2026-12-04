@@ -8,8 +8,8 @@ public class StatGemData : GemData
     public List<GemModifier> Modifiers = new List<GemModifier>();
 
     [Header("Infusion")]
-    [Tooltip("An infusion gem: gives the Guard or Swift gauntlet it sits in this element (Physical = not an infusion). " +
-             "It fits no other gauntlet, and only one of them fits in any.")]
+    [Tooltip("An infusion gem: gives the gauntlet whose wrist socket it sits in this element (Physical = not an infusion). " +
+             "It fits no other socket.")]
     public ElementType Infusion;
 
     public bool IsInfusion => Infusion != ElementType.Physical;

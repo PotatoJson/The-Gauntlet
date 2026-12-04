@@ -16,6 +16,9 @@ public class GauntletData : BaseItemData
     [Tooltip("Worn on either hand, it changes how the player fights")]
     public GauntletStyle Style;
 
+    [Tooltip("No longer found in a run or listed in the Compendium; kept so a save wearing it still loads")]
+    public bool Retired;
+
     /// <summary>What its texts are filed under: Meta_Gauntlet_(this), Meta_GauntletDesc_(this).</summary>
     public string Key => Style != GauntletStyle.Normal ? Style.ToString() : Element.ToString();
 

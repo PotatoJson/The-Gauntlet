@@ -370,7 +370,18 @@ public class GemPopupMenu : MonoBehaviour
         List<Selectable> placementSlots = new List<Selectable>();
 
         // --- WAKE UP SLOTS BASED ON GEM TYPE ---
-        if (_targetGem.LinkedGemData.gemType == GemType.Stat)
+        if (_targetGem.LinkedGemData is StatGemData infusion && infusion.IsInfusion)
+        {
+            // An infusion only goes on the wrist.
+            Button slotBtn = gauntlet.InfusionSlot != null && gauntlet.InfusionSlot.activeInHierarchy ? gauntlet.InfusionSlot.GetComponent<Button>() : null;
+            if (slotBtn != null)
+            {
+                slotBtn.interactable = true;
+                placementSlots.Add(slotBtn);
+                firstValidSlot = gauntlet.InfusionSlot;
+            }
+        }
+        else if (_targetGem.LinkedGemData.gemType == GemType.Stat)
         {
             // Only wake up the finger slots this gauntlet has actually unlocked. The sealed ones
             // past currentActiveSlots stay active so they can show their cross, so checking
@@ -519,6 +530,8 @@ public class GemPopupMenu : MonoBehaviour
                 Button btn = gm.SkillSlot.GetComponent<Button>();
                 if (btn != null) btn.interactable = false;
             }
+
+            if (gm.InfusionSlot != null && gm.InfusionSlot.TryGetComponent(out Button wristBtn)) wristBtn.interactable = false;
         }
     }
 

@@ -488,9 +488,9 @@ public class PlayerCombat : MonoBehaviour
                     currentTarget = PlayerCamera.Instance.currentLockOnTarget;
                 }
 
-                // Nothing locked on: a fireball flies where the camera looks (level, at hand height), whichever way he
+                // Nothing locked on: a throw flies where the camera looks (level, at hand height), whichever way he
                 // faces, converging on the line through him so either palm lands on the same spot.
-                if (currentTarget == null && projectileScript is FireballProjectile)
+                if (currentTarget == null)
                 {
                     Vector3 ahead = transform.position + FireAim() * 20f;
                     ahead.y = _currentSpawnPoint.position.y;
@@ -505,7 +505,7 @@ public class PlayerCombat : MonoBehaviour
         _currentSpawnPoint = null;
     }
 
-    // ---- The fireball: small and quick, thrown from the palm standing, on the move, out of a roll, or cutting a swing
+    // ---- The palm throw (every element's projectile, its own ball and twist): small and quick, thrown from the palm standing, on the move, out of a roll, or cutting a swing
     // short. Its own path, not the other skills' cast states: it's released and ended by these timers, not by events.
     private const float FireCooldown = 0.5f; // per hand
     private const float FireRelease = 0.13f; // into the throw, as it leaves the palm
@@ -529,7 +529,7 @@ public class PlayerCombat : MonoBehaviour
     }
 
     private static bool IsFireball(RunTimeGauntlet g) => g != null && g.ActiveSkillGem != null && !g.ActiveSkillGem.IsPassive
-        && g.ActiveSkillGem.Category == SkillCategory.Projectile && g.Element == ElementType.Fire;
+        && g.ActiveSkillGem.Category == SkillCategory.Projectile; // every element throws the same way
 
     private void TryFireCast(bool left, RunTimeGauntlet gauntlet)
     {

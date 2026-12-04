@@ -156,7 +156,7 @@ public class GemDropSlot : MonoBehaviour, IDropHandler, IPointerEnterHandler, IP
                 return;
             }
 
-            if (!GemSwapFx.Fits(incomingGem, transform)) // an infusion gem, and not a gauntlet for one
+            if (!GemSwapFx.Fits(incomingGem, transform)) // the wrong kind of gem for this socket (an infusion goes on the wrist, nothing else does)
             {
                 FMODUnity.RuntimeManager.PlayOneShot("event:/UI/UI_Error");
                 return;

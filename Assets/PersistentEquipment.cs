@@ -246,7 +246,9 @@ public class PersistentEquipment : MonoBehaviour
         GauntletManager gm = gauntletParent.GetComponentInChildren<GauntletManager>(true);
         if (gm != null)
         {
-            foreach (GameObject slot in gm.fingerSlots)
+            // The finger sockets in order, then the wrist socket's infusion as one more entry (InventoryManager restores it).
+            var slots = new List<GameObject>(gm.fingerSlots) { gm.InfusionSlot };
+            foreach (GameObject slot in slots)
             {
                 if (slot == null)
                 {

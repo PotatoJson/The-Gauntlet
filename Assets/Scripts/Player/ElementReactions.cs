@@ -14,7 +14,7 @@ public enum ElementReaction { None, Shatter, Overload, Firestorm, Superconduct, 
 /// A reaction's damage comes from the damage that built it up, so it's worth as much to a slow, hard hitter as to a quick
 /// one, and grows with the player's own.
 ///
-/// A Guard or Swift gauntlet has no element until an infusion gem gives it one (<see cref="StatGemData.Infusion"/>). With
+/// A gauntlet has no element until an infusion gem on its wrist gives it one (<see cref="StatGemData.Infusion"/>). With
 /// none, a Swift gauntlet's jabs are a catalyst instead: each primes the enemy, and the other gauntlet's next elemental hit
 /// spends it, on a stronger reaction if it sets one off, or on a harder hit.
 ///

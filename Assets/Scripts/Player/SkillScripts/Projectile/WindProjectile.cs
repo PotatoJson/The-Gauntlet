@@ -1,84 +1,36 @@
+using System.Collections;
 using UnityEngine;
-using System.Collections.Generic;
+using UnityEngine.AI;
 
+/// <summary>Wind: it cuts through every enemy in its way, pushing each back a little, and stops only at a wall.</summary>
 public class WindProjectile : BaseSkillProjectile
 {
-    [Header("Wind Projectile specifics")]
-    public GameObject HitVfx;
-    public float PullRadius;
-    public float PullSpeed;
-    public float DamageTickRate;
-    public float DamagePerTickMultiplier;
+    [Header("Wind")]
+    [Tooltip("How far it pushes an enemy of weight 1")]
+    public float PushDistance = 1.5f;
+    public float PushSeconds = 0.15f;
 
-    [Tooltip("How far down to shift the projectile so it skims the floor.")]
-    public float groundSpawnOffset = 1.2f;
-
-    private float _tickTimer;
-
-    public override void Initialize(float playerDamage, float playerPoise, Transform target = null)
+    protected override bool Strike(BaseEnemy enemy)
     {
-        base.Initialize(playerDamage, playerPoise, target);
-
-        transform.position -= new Vector3(0, groundSpawnOffset, 0);
-        Vector3 flatForward = transform.forward;
-        flatForward.y = 0;
-
-        if (_rb != null)
+        Hit(enemy, _calculatedDamage, ElementReactions.SkillHits);
+        if (!enemy.IsDead() && !IsBoss(enemy) && enemy.TryGetComponent(out NavMeshAgent agent))
         {
-            _rb.linearVelocity = flatForward.normalized * Speed;
+            Vector3 away = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            enemy.StartCoroutine(Push(agent, away * PushDistance / Mathf.Max(0.5f, enemy.weight), PushSeconds));
         }
+        return true;
     }
 
-    protected override void OnTriggerEnter(Collider other)
+    private static IEnumerator Push(NavMeshAgent agent, Vector3 by, float seconds)
     {
-        if (other.gameObject.layer == LayerMask.NameToLayer("Environment"))
+        for (float t = 0f; t < seconds; t += Time.deltaTime)
         {
-            Destroy(gameObject);
+            if (agent == null || !agent.isOnNavMesh) yield break;
+            // Through nextPosition, which stops at the navmesh's edge: a hit enemy moves by root motion, the agent's own
+            // position updates off (BaseEnemy.OnAnimatorMove), so Move() would do nothing.
+            agent.nextPosition = agent.transform.position + by * (Time.deltaTime / seconds);
+            agent.transform.position = agent.nextPosition;
+            yield return null;
         }
-    }
-
-    private void Update()
-    {
-        _tickTimer += Time.deltaTime;
-        bool shouldTickDamage = _tickTimer >= DamageTickRate;
-        Collider[] hitColliders = Physics.OverlapSphere(transform.position, PullRadius);
-
-        HashSet<BaseEnemy> hitThisTick = new HashSet<BaseEnemy>();
-
-        foreach (Collider hit in hitColliders)
-        {
-            if (hit.CompareTag("Player")) continue;
-            if (hit.TryGetComponent<BaseEnemy>(out BaseEnemy enemy) && !enemy.IsDead())
-            {
-                Vector3 directionToCenter = (transform.position - enemy.transform.position).normalized;
-                directionToCenter.y = 0;
-
-                float actualPullSpeed = PullSpeed / Mathf.Max(0.1f, enemy.weight);
-                enemy.transform.position += directionToCenter * actualPullSpeed * Time.deltaTime;
-
-                if (shouldTickDamage)
-                {
-                    // Only apply damage if haven't already hit this enemy during this specific tick
-                    if (hitThisTick.Add(enemy))
-                    {
-                        float tickDamage = _calculatedDamage * DamagePerTickMultiplier;
-                        Hit(enemy, tickDamage, ElementReactions.SkillSplashHits);
-                        if (HitVfx != null) Instantiate(HitVfx, enemy.transform.position, Quaternion.identity);
-                    }
-
-                }
-            }
-        }
-
-        if (shouldTickDamage)
-        {
-            _tickTimer = 0f;
-        }
-    }
-
-    private void OnDrawGizmosSelected()
-    {
-        Gizmos.color = new Color(0, 1, 1, 0.3f); // Cyan transparent
-        Gizmos.DrawSphere(transform.position, PullRadius);
     }
 }

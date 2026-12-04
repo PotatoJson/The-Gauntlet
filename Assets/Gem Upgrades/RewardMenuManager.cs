@@ -257,8 +257,12 @@ public class RewardMenuManager : MonoBehaviour
                 if (!chosenGems.Contains(randomGem)) chosenGems.Add(randomGem);
             }
 
-            GameObject infusion = InfusionGems.Roll(InfusionGems.RewardChance);
-            if (infusion != null && chosenGems.Count > 0) chosenGems[chosenGems.Count - 1] = infusion;
+            GameObject infusion = AccessoryEffects.PickInfusion(out int sigilTier) ?? InfusionGems.Roll(InfusionGems.RewardChance);
+            if (infusion != null && chosenGems.Count > 0)
+            {
+                chosenGems[chosenGems.Count - 1] = infusion;
+                if (sigilTier > 1) { upgrade = infusion; upgradeTier = sigilTier; }
+            }
         }
 
         List<Button> spawnedButtons = new List<Button>();

@@ -294,24 +294,31 @@ public Transform primaryGauntlet;
 
     private void RestoreGemsToGauntlet(GauntletManager gm, List<GameObject> savedGems, List<int> savedTiers)
     {
-        // Loop through the saved gem list and put them back exactly where they were
-        for (int i = 0; i < gm.fingerSlots.Count && i < savedGems.Count; i++)
+        // The finger sockets in order, then one more entry for the wrist socket (PersistentEquipment.ExtractGems).
+        int wrist = gm.fingerSlots.Count;
+        for (int i = 0; i <= wrist && i < savedGems.Count; i++)
         {
             // Use currentActiveSlots instead of activeInHierarchy (which is false if UI is hidden)
-            if (savedGems[i] != null && i < gm.currentActiveSlots)
-            {
-                GameObject spawnedGem = Instantiate(savedGems[i], gm.fingerSlots[i].transform);
-                spawnedGem.transform.localPosition = Vector3.zero;
-                spawnedGem.transform.localScale = Vector3.one;
+            if (savedGems[i] == null || (i < wrist && i >= gm.currentActiveSlots)) continue;
 
-                DraggableGem gemScript = spawnedGem.GetComponent<DraggableGem>();
-                if (gemScript != null)
-                {
-                    // Ensure the gem knows it belongs in this slot so it doesn't fly away
-                    gemScript.parentAfterDrag = gm.fingerSlots[i].transform;
-                    if (savedTiers != null && i < savedTiers.Count) gemScript.Tier = Mathf.Clamp(savedTiers[i], 1, DraggableGem.MaxTier);
-                }
-            }
+            // An infusion saved in a finger, from before the wrist socket, moves to the wrist (or the board if that's taken).
+            DraggableGem saved = savedGems[i].GetComponent<DraggableGem>();
+            bool infusion = saved != null && saved.LinkedGemData is StatGemData data && data.IsInfusion;
+            Transform slot = infusion ? (gm.InfusionSlot != null ? gm.InfusionSlot.transform : null)
+                           : i < wrist ? gm.fingerSlots[i].transform : null;
+            bool taken = slot != null && slot.GetComponentInChildren<DraggableGem>(true) != null;
+
+            GameObject spawnedGem = Instantiate(savedGems[i], slot != null && !taken ? slot : gm.transform);
+            spawnedGem.transform.localPosition = Vector3.zero;
+            spawnedGem.transform.localScale = Vector3.one;
+
+            DraggableGem gemScript = spawnedGem.GetComponent<DraggableGem>();
+            if (gemScript == null) continue;
+            if (savedTiers != null && i < savedTiers.Count) gemScript.Tier = Mathf.Clamp(savedTiers[i], 1, DraggableGem.MaxTier);
+            if (slot == null || taken) { EvictGemToBoard(gemScript); continue; }
+
+            // Ensure the gem knows it belongs in this slot so it doesn't fly away
+            gemScript.parentAfterDrag = slot;
         }
     }
 
@@ -907,6 +914,12 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
             if (sel != null) allPotentialSlots.Add(sel);
         }
 
+        if (activeManager.InfusionSlot != null)
+        {
+            Selectable sel = GetSelectableFromSlot(activeManager.InfusionSlot);
+            if (sel != null) allPotentialSlots.Add(sel);
+        }
+
         foreach (GemPouchSlot slot in _pouchSlots)
         {
             Selectable held = slot.Gem != null ? slot.Gem.GetComponent<Selectable>() : null;
@@ -1243,7 +1256,7 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
                 }
             }
 
-            foreach (GameObject slot in oldManager.fingerSlots)
+            foreach (GameObject slot in new List<GameObject>(oldManager.fingerSlots) { oldManager.InfusionSlot })
             {
                 if (slot == null) continue;
 
@@ -1311,6 +1324,15 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
         {
             if (gem == null) continue;
 
+            // The infusion goes back on the wrist.
+            if (gem.LinkedGemData is StatGemData data && data.IsInfusion)
+            {
+                Transform wrist = gm.InfusionSlot != null ? gm.InfusionSlot.transform : null;
+                if (wrist == null || wrist.GetComponentInChildren<DraggableGem>(true) != null) EvictGemToBoard(gem);
+                else SocketGem(gem, wrist);
+                continue;
+            }
+
             // Find the next free unlocked slot.
             while (nextSlot < gm.fingerSlots.Count && nextSlot < gm.currentActiveSlots &&
                    gm.fingerSlots[nextSlot] != null &&
@@ -1330,18 +1352,21 @@ private bool IsFocusedOnGemOrSlot(GameObject obj)
                 continue;
             }
 
-            Transform slot = gm.fingerSlots[nextSlot].transform;
-            gem.parentAfterDrag = slot;
-            gem.transform.SetParent(slot);
-            gem.transform.localPosition = Vector3.zero;
-            gem.transform.localScale = Vector3.one;
-
-            RectTransform gemRect = gem.GetComponent<RectTransform>();
-            RectTransform slotRect = slot.GetComponent<RectTransform>();
-            if (gemRect != null && slotRect != null) gemRect.sizeDelta = slotRect.rect.size;
-
+            SocketGem(gem, gm.fingerSlots[nextSlot].transform);
             nextSlot++;
         }
+    }
+
+    private static void SocketGem(DraggableGem gem, Transform slot)
+    {
+        gem.parentAfterDrag = slot;
+        gem.transform.SetParent(slot);
+        gem.transform.localPosition = Vector3.zero;
+        gem.transform.localScale = Vector3.one;
+
+        RectTransform gemRect = gem.GetComponent<RectTransform>();
+        RectTransform slotRect = slot.GetComponent<RectTransform>();
+        if (gemRect != null && slotRect != null) gemRect.sizeDelta = slotRect.rect.size;
     }
 
     /// <summary>

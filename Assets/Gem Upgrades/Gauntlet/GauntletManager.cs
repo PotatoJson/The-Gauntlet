@@ -17,6 +17,9 @@ public class GauntletManager : MonoBehaviour
     [Tooltip("Drag the child 'Ultimate Slot' object here")]
     public GameObject SkillSlot;
 
+    [Tooltip("The socket on the wrist: the one place an infusion gem goes")]
+    public GameObject InfusionSlot;
+
     [Header("UI References")]
     public Sprite defaultSlotSprite;
     public Sprite crossSprite;
@@ -26,20 +29,12 @@ public class GauntletManager : MonoBehaviour
     public int currentActiveSlots { get; private set; }
     public GauntletRarity currentRarity { get; private set; }
 
-    /// <summary>Whether a finger socket of this gauntlet's would take this gem: any stat gem but an infusion, which only goes
-    /// in a Guard or Swift gauntlet, and one to a gauntlet (not counting one already in <paramref name="socket"/>).</summary>
+    /// <summary>Whether this socket of the gauntlet's would take this gem: an infusion goes in the wrist socket and nowhere
+    /// else, any other stat gem in a finger socket.</summary>
     public bool Accepts(DraggableGem gem, Transform socket)
     {
         if (gem == null || !(gem.LinkedGemData is StatGemData data)) return false;
-        if (!data.IsInfusion) return true;
-        if (LinkedGauntletData == null || LinkedGauntletData.Style == GauntletStyle.Normal) return false;
-        foreach (GameObject other in fingerSlots)
-        {
-            if (other == null || other.transform == socket) continue;
-            DraggableGem held = other.GetComponentInChildren<DraggableGem>(true);
-            if (held != null && held != gem && held.LinkedGemData is StatGemData worn && worn.IsInfusion) return false;
-        }
-        return true;
+        return data.IsInfusion == (InfusionSlot != null && socket == InfusionSlot.transform);
     }
 
     private Transform _currentBracketTarget;
@@ -99,6 +94,13 @@ public class GauntletManager : MonoBehaviour
                     slot.SetSlotDisabled(crossSprite);
                 }
             }
+        }
+
+        // The wrist socket is open on every gauntlet, whatever its rarity or hand.
+        if (InfusionSlot != null && InfusionSlot.TryGetComponent(out GemDropSlot wrist))
+        {
+            wrist.Setup(this);
+            wrist.SetSlotEnabled(null);
         }
 
         if (SkillSlot != null)

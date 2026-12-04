@@ -131,7 +131,7 @@ public class CompendiumUI : MetaScreen
             {
                 GauntletManager m = p != null ? p.GetComponentInChildren<GauntletManager>(true) : null;
                 GauntletData d = m != null ? m.LinkedGauntletData : null;
-                if (d == null || !ids.Add(d.name)) continue;
+                if (d == null || d.Retired || !ids.Add(d.name)) continue;
                 Image img = p.GetComponent<Image>() ?? p.GetComponentInChildren<Image>(true);
                 list.Add(new Item
                 {

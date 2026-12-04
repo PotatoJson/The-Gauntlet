@@ -10,28 +10,15 @@ public class RunTimeGauntlet
     public int[] SocketedGemTiers; // parallel to SocketedStatGems; a gem's modifiers are multiplied by its tier
     public SkillGemData ActiveSkillGem;
     public int ActiveSkillTier = 1; // the skill gem's tier; scales skill damage
+    public StatGemData InfusionGem; // in the wrist socket
+    public int InfusionGemTier;
 
-    /// <summary>The element it strikes with: an infusion gem's, or its own.</summary>
-    public ElementType Element
-    {
-        get
-        {
-            int i = InfusionSlot;
-            return i >= 0 ? SocketedStatGems[i].Infusion : BaseGauntlet != null ? BaseGauntlet.Element : ElementType.Physical;
-        }
-    }
+    /// <summary>The element it strikes with: its infusion gem's, or its own.</summary>
+    public ElementType Element =>
+        InfusionGem != null ? InfusionGem.Infusion : BaseGauntlet != null ? BaseGauntlet.Element : ElementType.Physical;
 
     /// <summary>The tier of the infusion gem in it, or 0 for none.</summary>
-    public int InfusionTier
-    {
-        get
-        {
-            int i = InfusionSlot;
-            return i >= 0 ? Mathf.Max(1, SocketedGemTiers[i]) : 0;
-        }
-    }
-
-    private int InfusionSlot => System.Array.FindIndex(SocketedStatGems, gem => gem != null && gem.IsInfusion);
+    public int InfusionTier => InfusionGem != null ? Mathf.Max(1, InfusionGemTier) : 0;
 
     public RunTimeGauntlet(GauntletData gauntletData, EquipSlot initialSlot)
     {
