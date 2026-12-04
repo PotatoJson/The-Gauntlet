@@ -11,6 +11,7 @@ public struct AttackPassive
     public bool Active;
     public int Infusion;  // the tier of the infusion gem its element comes from, or 0 (see ElementReactions)
     public bool Jab;      // thrown by a Swift gauntlet: too quick to leave an element every time
+    public GauntletStyle Style; // of the gauntlet that threw it (HitboxController: Conduit's mana, Bloodbound's healing)
     public bool Twin;     // one fist of a Twin Strike, which sets off what's been built up (ElementReactions)
     public bool Resonant; // both hands are of its element: they can't react, so each does a little more (AttackPassiveEffects)
     public ElementType Element;
@@ -48,6 +49,11 @@ public static class AttackPassiveEffects
     private const float FaintBurnFraction = 0.1f, FaintBurnSeconds = 2f;
     private const float FaintHitsToFrost = 2f;
     private const float FaintJumpFraction = 0.3f;
+
+    // A Swift gauntlet has no heavy, which is where Earth and Lightning-without-Attunement show: its jabs get their own.
+    private const float JabsToStagger = 3f, FaintJabsToStagger = 5f; // Earth: the jab that makes it staggers the enemy
+    private const float JabStaggerSeconds = 0.7f, FaintJabStaggerSeconds = 0.4f, BossStaggerScale = 0.3f;
+    private const float FaintJabsToArc = 3f;                         // Lightning: the jab that makes it arcs once
 
     // Both hands of one element. Wind's (quicker light punches) and Earth's (a charge that can't be broken) are PlayerCombat's.
     public const int ResonantBurns = 3;      // burns stack this high
@@ -99,8 +105,16 @@ public static class AttackPassiveEffects
                     (heavy ? HeavyJumps : LightJumps) + (passive.Resonant ? ResonantJumps : 0),
                     heavy ? HeavyRadius : LightRadius));
                 break;
+
+            case ElementType.Earth:
+                if (passive.Jab && !enemy.IsDead() && ElementMark.For(enemy).Counts(ElementType.Earth, 1f, JabsToStagger))
+                    Stagger(enemy, JabStaggerSeconds * passive.Strength);
+                break;
         }
     }
+
+    private static void Stagger(BaseEnemy enemy, float seconds) =>
+        enemy.ApplyStun(seconds * (enemy is DemonBoss || enemy is HellLord || enemy is InkShadow ? BossStaggerScale : 1f));
 
     private static void OnFaintHit(AttackPassive passive, BaseEnemy enemy, int damage, CombatInput attack, MonoBehaviour runner)
     {
@@ -121,7 +135,13 @@ public static class AttackPassiveEffects
                 break;
 
             case ElementType.Lightning:
-                if (attack == CombatInput.Heavy) runner.StartCoroutine(ChainRoutine(enemy, damage * FaintJumpFraction, 1 + (passive.Resonant ? ResonantJumps : 0), LightRadius));
+                if (attack == CombatInput.Heavy || (passive.Jab && ElementMark.For(enemy).Counts(ElementType.Lightning, 1f, FaintJabsToArc)))
+                    runner.StartCoroutine(ChainRoutine(enemy, damage * FaintJumpFraction, 1 + (passive.Resonant ? ResonantJumps : 0), LightRadius));
+                break;
+
+            case ElementType.Earth:
+                if (passive.Jab && !enemy.IsDead() && ElementMark.For(enemy).Counts(ElementType.Earth, 1f, FaintJabsToStagger))
+                    Stagger(enemy, FaintJabStaggerSeconds);
                 break;
         }
     }

@@ -19,6 +19,11 @@ public class GauntletData : BaseItemData
     [Tooltip("No longer found in a run or listed in the Compendium; kept so a save wearing it still loads")]
     public bool Retired;
 
+    [Tooltip("A styled gauntlet's colour on the rail and its pickup note (a plain one uses its element's)")]
+    public Color StyleColour = Color.grey;
+    [Tooltip("A styled gauntlet's glowing trim, for the energy round it on the character screen")]
+    public Color TrimColour = Color.white;
+
     /// <summary>What its texts are filed under: Meta_Gauntlet_(this), Meta_GauntletDesc_(this).</summary>
     public string Key => Style != GauntletStyle.Normal ? Style.ToString() : Element.ToString();
 

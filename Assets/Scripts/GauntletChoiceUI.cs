@@ -363,10 +363,13 @@ public class GauntletChoiceUI : MonoBehaviour
         string words = MetaUi.L("Meta_" + offered.Style + "_Note");
         // ...and the one it can't be worn with, if that's on.
         PlayerStatsManager stats = FindFirstObjectByType<PlayerStatsManager>();
-        GauntletStyle other = offered.Style == GauntletStyle.Guard ? GauntletStyle.Swift : GauntletStyle.Guard;
-        RunTimeGauntlet worn = stats != null ? stats.WornStyle(other) : null;
-        if (worn != null) words = MetaUi.L("Meta_NoPair", InventoryManager.GauntletLabel(worn.BaseGauntlet));
-        return $"\n<size=62%><b><color=#{(offered.Style == GauntletStyle.Guard ? "4A2A86" : "8A1230")}>{words}</color></b></size>";
+        foreach (RunTimeGauntlet worn in new[] { stats?.PrimaryGauntlet, stats?.SecondaryGauntlet })
+        {
+            if (worn?.BaseGauntlet != null && InventoryManager.Clash(offered.Style, worn.BaseGauntlet.Style))
+                words = MetaUi.L("Meta_NoPair", InventoryManager.GauntletLabel(worn.BaseGauntlet));
+        }
+        string colour = ColorUtility.ToHtmlStringRGB(Color.Lerp(offered.StyleColour, Color.black, 0.3f));
+        return $"\n<size=62%><b><color=#{colour}>{words}</color></b></size>";
     }
 
     // What this gauntlet would make with each one being worn ("Shatter with your Fire Gauntlet"), in the reaction's

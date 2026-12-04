@@ -8,7 +8,7 @@ public enum CombatInput
     Heavy
 }
 
-public class PlayerCombat : MonoBehaviour
+public partial class PlayerCombat : MonoBehaviour
 {
     #region Variables
     [Header("Universal Combo Tree")]
@@ -182,6 +182,7 @@ public class PlayerCombat : MonoBehaviour
 
         RecoverFromCutOffAttack();
         TickFireThrow();
+        TickStyles();
 
         if(_stateManager.RequestBufferClear)
         {
@@ -259,10 +260,12 @@ public class PlayerCombat : MonoBehaviour
     private Hand HandOf(bool right) => right ? _right : _left;
     private static CombatInput ButtonOf(bool right) => right ? CombatInput.Heavy : CombatInput.Light; // which button, not how hard
 
-    private bool IsSwiftHand(bool right)
+    private bool IsSwiftHand(bool right) => StyleOf(right) == GauntletStyle.Swift;
+
+    private GauntletStyle StyleOf(bool right)
     {
         RunTimeGauntlet gauntlet = right ? _statsManager.PrimaryGauntlet : _statsManager.SecondaryGauntlet;
-        return gauntlet != null && gauntlet.BaseGauntlet != null && gauntlet.BaseGauntlet.Style == GauntletStyle.Swift;
+        return gauntlet != null && gauntlet.BaseGauntlet != null ? gauntlet.BaseGauntlet.Style : GauntletStyle.Normal;
     }
 
     private void PressHand(bool right)
@@ -278,6 +281,7 @@ public class PlayerCombat : MonoBehaviour
             _bufferTwin = true;
             return;
         }
+        if (StyleOf(right) == GauntletStyle.Siege) { hand.CanHold = false; BufferHand(right, true); return; } // every press charges
         BufferHand(right, false);
     }
 
@@ -317,6 +321,7 @@ public class PlayerCombat : MonoBehaviour
 
     private void StartHeavy(bool right, bool running)
     {
+        if (StyleOf(right) == GauntletStyle.Tether) { ThrowHook(right); return; } // its heavy is the chain
         AttackNode node = running ? right && RunningHeavyRight != null ? RunningHeavyRight : RunningHeavyAttack : HandNode(right, true);
         _isHoldingHeavy = _heavyHand = HandOf(right).Down;
         _heavyRight = right;
@@ -501,6 +506,7 @@ public class PlayerCombat : MonoBehaviour
             }
         }
 
+        QueueConduitEcho(); // a Conduit hand's skill goes off a second time
         _currentlyCastingGauntlet = null;
         _currentSpawnPoint = null;
     }
@@ -726,7 +732,8 @@ public class PlayerCombat : MonoBehaviour
             if(node == null) return;
 
             _paid = 0f;
-            if (_stateManager.IsInCombat)
+            if (PaysInBlood(node)) { } // a Bloodbound hand: health, not stamina
+            else if (_stateManager.IsInCombat)
             {
                 // We ARE in combat: enforce stamina rules strictly
                 if(!_staminaScript.HasEnoughStamina(node.StaminaCost))
@@ -763,7 +770,8 @@ public class PlayerCombat : MonoBehaviour
             _stateManager.CanCancelAttack = false;
             _stateManager.SetPlayerState(PlayerState.Attacking);
             // The light attacks' states play at this parameter's speed. (Wind on both hands: quicker light punches.)
-            _animator.SetFloat(AttackSpeed, (light && _statsManager.Resonance == ElementType.Wind ? ResonantWindSpeed : 1f) * (again ? SameHandSpeed : 1f));
+            _animator.SetFloat(AttackSpeed, (light && _statsManager.Resonance == ElementType.Wind ? ResonantWindSpeed : 1f) * (again ? SameHandSpeed : 1f)
+                                            * (light ? WindJabSpeed(node) : 1f));
             StartClip(node, keepMomentum);
             ConsumeBuffer();
         }
@@ -897,6 +905,16 @@ public class PlayerCombat : MonoBehaviour
     private static readonly int AttackSpeed = Animator.StringToHash("AttackSpeed");
     private const float FaintEarthPoiseTaken = 0.8f;
     private const float FaintWindChargeScale = 1f / 1.2f;
+    // A Swift gauntlet has no heavy to charge: Wind quickens its jabs instead.
+    private const float SwiftWindSpeed = 1.25f, FaintSwiftWindSpeed = 1.1f;
+
+    private float WindJabSpeed(AttackNode node)
+    {
+        if (node.StrikingHand == StrikeHand.Both) return 1f;
+        AttackPassive passive = PassiveFor(node.StrikingHand == StrikeHand.Right);
+        if (!passive.Jab || passive.Element != ElementType.Wind) return 1f;
+        return passive.Active ? SwiftWindSpeed : FaintSwiftWindSpeed;
+    }
 
     private AttackPassive PassiveFor(bool rightFist)
     {
@@ -909,6 +927,7 @@ public class PlayerCombat : MonoBehaviour
             Active = gem != null && gem.IsPassive,
             Infusion = gauntlet.InfusionTier,
             Jab = gauntlet.BaseGauntlet.Style == GauntletStyle.Swift,
+            Style = gauntlet.BaseGauntlet.Style,
             Element = gauntlet.Element,
             Resonant = gauntlet.Element != ElementType.Physical && _statsManager.Resonance == gauntlet.Element,
             Tier = gauntlet.ActiveSkillTier,
@@ -930,6 +949,7 @@ public class PlayerCombat : MonoBehaviour
             else if (passive.Element == ElementType.Wind) max *= WindChargeScale;
         }
         else if (passive.Element == ElementType.Wind) max *= FaintWindChargeScale;
+        if (passive.Style == GauntletStyle.Siege) max *= SiegeChargeScale;
         return Mathf.Max(0.01f, max);
     }
 
@@ -939,6 +959,7 @@ public class PlayerCombat : MonoBehaviour
         if (_currentAttackNode == null || _stateManager.GetCurrentState() != PlayerState.Attacking) return 1f;
 
         AttackPassive passive = CurrentPassive;
+        if (passive.Style == GauntletStyle.Siege && _isCharging) return 0f; // nothing breaks a Siege charge
         if (passive.Element != ElementType.Earth) return 1f;
         if (passive.Resonant && _isCharging) return 0f; // Earth on both hands: nothing breaks a charge
         bool heavy = _currentAttackType == CombatInput.Heavy || _isCharging;
@@ -975,9 +996,11 @@ public class PlayerCombat : MonoBehaviour
         AttackPassive passive = PassiveFor(right);
         passive.Twin = twin;
 
-        float maxBonus = (passive.Active && passive.Element == ElementType.Wind) ? WindChargeBonus : 0.5f;
+        float maxBonus = (passive.Active && passive.Element == ElementType.Wind) || passive.Style == GauntletStyle.Siege ? WindChargeBonus : 0.5f;
         float chargeBonus = 1f + _swingCharge * maxBonus;
-        int finalDamage = Mathf.RoundToInt(Mathf.RoundToInt(_statsManager.DamageOf(right)) * _currentAttackNode.DamageMult * chargeBonus);
+        int finalDamage = Mathf.RoundToInt(Mathf.RoundToInt(_statsManager.DamageOf(right)) * _currentAttackNode.DamageMult * chargeBonus
+                                           * StyleDamage(passive.Style));
+        if (passive.Style == GauntletStyle.Siege) SiegeShockwave(gauntlet, finalDamage);
         int finalPoise = Mathf.RoundToInt(currentPoise * _currentAttackNode.DamageMult * chargeBonus);
 
         // Attunement in a Swift gauntlet: its first jab out of a quick step lands twice as hard, with the other hand's

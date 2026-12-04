@@ -150,7 +150,14 @@ public class PlayerGuard : MonoBehaviour
         TeachStyle(GauntletStyle.Guard, 25f, ("Roll", "Meta_Guard_Block"), ("Roll", "Meta_Guard_Parry"));
         TeachStyle(GauntletStyle.Swift, 15f, ("LightAttack", SwiftHand(_stats.SecondaryGauntlet) ? "Meta_Swift_Jab" : "Meta_Swift_PunchL"),
             ("HeavyAttack", SwiftHand(_stats.PrimaryGauntlet) ? "Meta_Swift_Cross" : "Meta_Swift_PunchR"), ("Roll", "Meta_Swift_Step"));
+        TeachStyle(GauntletStyle.Siege, 15f, (ButtonOf(GauntletStyle.Siege), "Meta_Siege_Charge"));
+        TeachStyle(GauntletStyle.Tether, 15f, (ButtonOf(GauntletStyle.Tether), "Meta_Tether_Hook"));
     }
+
+    // The attack button of the hand wearing this style: the right hand's is the heavy button.
+    private string ButtonOf(GauntletStyle style) =>
+        _stats.PrimaryGauntlet != null && _stats.PrimaryGauntlet.BaseGauntlet != null && _stats.PrimaryGauntlet.BaseGauntlet.Style == style
+            ? "HeavyAttack" : "LightAttack";
 
     private static bool SwiftHand(RunTimeGauntlet gauntlet) =>
         gauntlet != null && gauntlet.BaseGauntlet != null && gauntlet.BaseGauntlet.Style == GauntletStyle.Swift;

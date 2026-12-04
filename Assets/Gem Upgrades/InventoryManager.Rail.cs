@@ -116,8 +116,7 @@ public partial class InventoryManager
     private static Color ItemColor(GauntletData data)
     {
         if (data == null) return ElementColor(ElementType.Physical);
-        if (data.Style == GauntletStyle.Guard) return new Color32(0x6E, 0x55, 0xA8, 0xFF);
-        if (data.Style == GauntletStyle.Swift) return new Color32(0xB0, 0x2A, 0x48, 0xFF);
+        if (data.Style != GauntletStyle.Normal) return data.StyleColour;
         return ElementColor(data.Element);
     }
 

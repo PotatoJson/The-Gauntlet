@@ -965,7 +965,8 @@ public abstract class BaseEnemy : MonoBehaviour
     #region Stun
     public virtual void ApplyStun(float duration)
     {
-        if (isStunned || isHitImmune || isCharging) return;
+        // Not isHitImmune: that's only the hit-reaction's cooldown, and every stun lands right after a hit.
+        if (isStunned || isCharging) return;
         StartCoroutine(StunRoutine(duration));
     }
 

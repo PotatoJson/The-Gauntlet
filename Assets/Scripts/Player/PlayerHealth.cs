@@ -632,6 +632,14 @@ public class PlayerHealth : MonoBehaviour
         }
     }
 
+    /// <summary>Health paid for something (a Bloodbound punch): never the last of it, and no hit taken.</summary>
+    public void Spend(float amount)
+    {
+        if (IsDead) return;
+        _currentHealth = Mathf.Max(1f, _currentHealth - amount);
+        OnHealthChanged?.Invoke(_currentHealth, maxHealth);
+    }
+
     public void Heal(float amount)
     {
         //if (IsDead) return;
