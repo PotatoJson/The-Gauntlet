@@ -22,10 +22,20 @@ public class FireballProjectile : BaseSkillProjectile
     public GameObject ImpactVFX;
 
     private bool _burst;
+    private Vector3 _aimOffset; // from the target's position to the point the lock-on reticle marks on it
 
     public override void Initialize(float playerDamage, float playerPoise, Transform target = null)
     {
         base.Initialize(playerDamage, playerPoise, target);
+        if (_target != null)
+        {
+            // Straight at the reticle's point (the enemy's middle, whatever its size), not a fixed height off its feet.
+            PlayerCamera cam = PlayerCamera.Instance;
+            _aimOffset = cam != null && cam.currentLockOnTarget == _target && cam.LockOnPoint(out Vector3 mid, out _)
+                ? mid - _target.position : Vector3.up * 1f;
+            transform.rotation = Quaternion.LookRotation(_target.position + _aimOffset - transform.position);
+            _rb.linearVelocity = transform.forward * Speed;
+        }
         if (MuzzleVFX != null) Destroy(Instantiate(MuzzleVFX, transform.position, transform.rotation), 1f);
     }
 
@@ -35,7 +45,7 @@ public class FireballProjectile : BaseSkillProjectile
 
         if (_target != null)
         {
-            Vector3 to = _target.position + Vector3.up * 1f - transform.position;
+            Vector3 to = _target.position + _aimOffset - transform.position;
             if (to.sqrMagnitude > 0.01f)
                 _rb.MoveRotation(Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to), HomingTurn * Time.fixedDeltaTime));
         }

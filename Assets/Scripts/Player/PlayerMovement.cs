@@ -25,6 +25,8 @@ public class PlayerMovement : MonoBehaviour
     public bool isTargetLocked = false;
     /// <summary>Bow out (PlayerBow): strafe facing where the camera looks, slower, no sprint.</summary>
     [System.NonSerialized] public bool Aiming;
+    /// <summary>A fireball thrown on the move (PlayerCombat): he strafes facing where the camera looks while it leaves.</summary>
+    [System.NonSerialized] public bool Casting;
     private const float AimSpeedScale = 0.7f;
     private const float GuardSpeedScale = 0.5f;
     
@@ -104,6 +106,11 @@ public class PlayerMovement : MonoBehaviour
     [System.NonSerialized] public float LastStep = -10f;
 
     private float RollSeconds => _stepping ? StepSeconds : rollDuration;
+
+    // A fireball thrown mid-roll (PlayerCombat): the roll keeps its way and turns into a spin, held at least this long.
+    private float _rollHold;
+    public float RollTimeLeft => _isRolling ? Mathf.Max(0f, RollSeconds - _rollTimer) : 0f;
+    public void HoldRollFor(float seconds) => _rollHold = _rollTimer + seconds;
 
     /// <summary>Where he last stood a moment ago, for a fall out of the map. Null until he's stood somewhere.</summary>
     public Vector3? SafeGround { get; private set; }
@@ -492,7 +499,7 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
-        bool actualSprint = _isSprinting && _moveInput.magnitude > 0.1f && !isHealing && !Aiming && !isGuarding;
+        bool actualSprint = _isSprinting && _moveInput.magnitude > 0.1f && !isHealing && !Aiming && !isGuarding && !Casting;
 
         if (actualSprint && _stateManager.IsInCombat)
         {
@@ -523,7 +530,7 @@ public class PlayerMovement : MonoBehaviour
 
         Vector3 moveDir = (camForward * _moveInput.y + camRight * _moveInput.x).normalized;
 
-        if ((isTargetLocked || Aiming || isGuarding) && !actualSprint)
+        if ((isTargetLocked || Aiming || isGuarding || Casting) && !actualSprint)
         {
             if (camForward != Vector3.zero)
             {
@@ -592,7 +599,8 @@ public class PlayerMovement : MonoBehaviour
 
         _hasBufferedRoll = false;
         _isRolling = true;
-        _rollTimer = 0f; 
+        _rollTimer = 0f;
+        _rollHold = 0f;
         
         _stateManager.SetPlayerState(PlayerState.Dodging);
         _rollCooldownTimer = _stepping ? StepSeconds + StepCooldown : rollDuration + rollCooldown;
@@ -655,26 +663,28 @@ public class PlayerMovement : MonoBehaviour
             transform.rotation = Quaternion.LookRotation(_rollDirection);
         }
 
-        // Early Roll Cancel for smooth running / smooth attack
+        // Early Roll Cancel for smooth running / smooth attack. A fireball spin runs its course instead.
+        bool spinning = _stateManager.ThrowQueued;
 
-        if (normalizedTime >= _combatRollCancel && (_stateManager.HasBufferedAttack || _stateManager.ThrowQueued))
+        if (!spinning && normalizedTime >= _combatRollCancel && _stateManager.HasBufferedAttack)
         {
             ExitRollEarly();
             return;
         }
-        if (normalizedTime >= _moveRollCancel && _moveInput.magnitude > 0.1f)
+        if (!spinning && normalizedTime >= _moveRollCancel && _moveInput.magnitude > 0.1f)
         {
             ExitRollEarly();
             _targetSpeed = _isSprinting ? sprintSpeed : walkSpeed;
-            _smoothSpeed = _targetSpeed; 
+            _smoothSpeed = _targetSpeed;
             return;
         }
 
-        if (_rollTimer >= RollSeconds)
+        if (_rollTimer >= Mathf.Max(RollSeconds, _rollHold))
         {
             _isRolling = false;
             _stateManager.SetPlayerState(PlayerState.Idle);
-            if (TryGetComponent<AnimationBridge>(out var animBridge))
+            // The spin's state goes back to locomotion by itself, once it's done.
+            if (!spinning && TryGetComponent<AnimationBridge>(out var animBridge))
             {
                 animBridge.BackToLocomotion();
             }

@@ -399,7 +399,7 @@ public class PlayerCombat : MonoBehaviour
 
         PlayerState currentState = _stateManager.GetCurrentState();
         if (currentState != PlayerState.Idle && currentState != PlayerState.Walking) return;
-        if (_fireReleaseAt > 0f || _rollThrowQueued) return; // a fireball's still in the hand
+        if (_fireReleaseAt > 0f) return; // a fireball's still in the hand
 
         if (targetGauntlet == null || targetGauntlet.ActiveSkillGem == null) return;
         if (targetGauntlet.ActiveSkillGem.IsPassive) return; // nothing to cast, and it must not cost mana
@@ -488,6 +488,14 @@ public class PlayerCombat : MonoBehaviour
                     currentTarget = PlayerCamera.Instance.currentLockOnTarget;
                 }
 
+                // Nothing locked on: a fireball flies where the camera looks (level, at hand height), whichever way he
+                // faces, converging on the line through him so either palm lands on the same spot.
+                if (currentTarget == null && projectileScript is FireballProjectile)
+                {
+                    Vector3 ahead = transform.position + FireAim() * 20f;
+                    ahead.y = _currentSpawnPoint.position.y;
+                    activeSkill.transform.rotation = Quaternion.LookRotation(ahead - _currentSpawnPoint.position);
+                }
                 projectileScript.CastFrom(_castingRight ? _rightHitbox : _leftHitbox, currentElement, PassiveFor(_castingRight), _currentlyCastingGauntlet.ActiveSkillTier);
                 projectileScript.Initialize(_statsManager.DamageOf(_castingRight) * GemTierInfo.SkillDamageMultiplier(_currentlyCastingGauntlet.ActiveSkillTier), _statsManager.CurrentMaxPoise, currentTarget);
             }
@@ -504,8 +512,21 @@ public class PlayerCombat : MonoBehaviour
     private const float FireRecover = 0.4f;  // a standing throw hands back by then
     private float _leftFireReady, _rightFireReady;
     private float _fireReleaseAt = -1f, _fireEndAt = -1f, _castLayerUntil = -1f;
-    private bool _fireLeft, _fireStanding, _rollThrowQueued;
+    private const float SpinMin = 0.3f;      // a spin out of a roll lasts what's left of the roll, at least this
+    private const float SpinClip = 0.5f;     // Fire_RollThrow's length, played faster or slower to fit
+    private const float SpinRelease = 0.65f; // through the spin, as he comes back round to the front
+    private static readonly int FireSpinSpeed = Animator.StringToHash("FireSpinSpeed");
+    private bool _fireLeft, _fireStanding;
     private int _castLayer = -1;
+
+    private Transform LockTarget => _stateManager.IsLockedOn && PlayerCamera.Instance != null ? PlayerCamera.Instance.currentLockOnTarget : null;
+
+    // Where a throw goes with nothing locked on: the way the camera looks, level.
+    private Vector3 FireAim()
+    {
+        Vector3 look = Camera.main != null ? Vector3.ProjectOnPlane(Camera.main.transform.forward, Vector3.up) : Vector3.zero;
+        return look.sqrMagnitude < 0.01f ? transform.forward : look.normalized;
+    }
 
     private static bool IsFireball(RunTimeGauntlet g) => g != null && g.ActiveSkillGem != null && !g.ActiveSkillGem.IsPassive
         && g.ActiveSkillGem.Category == SkillCategory.Projectile && g.Element == ElementType.Fire;
@@ -518,7 +539,7 @@ public class PlayerCombat : MonoBehaviour
         // A swing once it's landed, or a throw's follow-through (the other hand's, or this one's once it's cooled down).
         bool swinging = state == PlayerState.Attacking && _stateManager.CanCancelAttack && (_currentAttackNode != null || _fireEndAt > 0f);
         if (state != PlayerState.Idle && !moving && !rolling && !swinging) return;
-        if (_fireReleaseAt > 0f || _rollThrowQueued) return; // one throw at a time
+        if (_fireReleaseAt > 0f) return; // one throw at a time
         if (PlayerClock.time < (left ? _leftFireReady : _rightFireReady)) return;
         if (!_manaScript.HasEnoughMana(_manaScript.SkillCost)) return;
         _manaScript.ConsumeMana(_manaScript.SkillCost);
@@ -530,7 +551,20 @@ public class PlayerCombat : MonoBehaviour
         _fireLeft = left;
         ConsumeBuffer();
 
-        if (rolling) { _rollThrowQueued = _stateManager.ThrowQueued = true; return; } // thrown as he comes up out of it
+        if (rolling)
+        {
+            // The roll keeps its way and its i-frames; only the somersault becomes a turn about the vertical, the palm
+            // coming round to the front to throw. It fills what's left of the roll (held a little longer if that's short).
+            float spin = Mathf.Max(_movement.RollTimeLeft, SpinMin);
+            _movement.HoldRollFor(spin);
+            _stateManager.ThrowQueued = true;
+            _animator.SetFloat(FireSpinSpeed, SpinClip / spin);
+            _animator.CrossFadeInFixedTime("Fire_RollThrow_" + (left ? "L" : "R"), 0.08f, 0, 0f);
+            _fireStanding = false;
+            _fireReleaseAt = PlayerClock.time + spin * SpinRelease;
+            _fireEndAt = PlayerClock.time + spin;
+            return;
+        }
 
         if (moving)
         {
@@ -556,6 +590,7 @@ public class PlayerCombat : MonoBehaviour
     private void StartFireThrow(string state, float fade)
     {
         ForceSnapToLockOn();
+        if (LockTarget == null) transform.rotation = Quaternion.LookRotation(FireAim()); // standing: he turns to throw where the camera looks
         _stateManager.CarryMomentum = false;
         _stateManager.CanCancelAttack = false;
         _stateManager.SetPlayerState(PlayerState.Attacking);
@@ -570,23 +605,12 @@ public class PlayerCombat : MonoBehaviour
     {
         PlayerState state = _stateManager.GetCurrentState();
 
-        if (_rollThrowQueued && !_movement.IsRolling)
-        {
-            _rollThrowQueued = _stateManager.ThrowQueued = false;
-            if (state == PlayerState.Idle || state == PlayerState.Walking || state == PlayerState.Running)
-            {
-                bool stepped = PlayerClock.time - _movement.LastStep < 0.5f; // a Swift gauntlet's quick step, not a roll
-                StartFireThrow(stepped ? "Fire_PalmThrow_" : "Fire_RollThrow_", 0.1f);
-                _stateManager.CurrentLungeSpeed = 4f; // a little of the roll's way carries into it
-            }
-            else _currentlyCastingGauntlet = null; // knocked out of the roll: no throw (the mana's spent)
-        }
-
         if (_fireReleaseAt > 0f && PlayerClock.time >= _fireReleaseAt)
         {
             _fireReleaseAt = -1f;
-            bool cut = _healthScript.IsDead || (_fireStanding ? state != PlayerState.Attacking
-                : state == PlayerState.Staggered || state == PlayerState.Dodging || state == PlayerState.Trapped);
+            bool spinning = _stateManager.ThrowQueued;
+            bool cut = _healthScript.IsDead || state == PlayerState.Staggered || state == PlayerState.Trapped
+                       || (_fireStanding ? state != PlayerState.Attacking : !spinning && state == PlayerState.Dodging);
             if (cut) _currentlyCastingGauntlet = null;
             else
             {
@@ -598,6 +622,7 @@ public class PlayerCombat : MonoBehaviour
         if (_fireEndAt > 0f && PlayerClock.time >= _fireEndAt)
         {
             _fireEndAt = -1f;
+            _stateManager.ThrowQueued = false; // a spin's done
             if (_currentAttackNode == null) // not taken over by a swing, which owns these now
             {
                 _comboQueued = _canCombo = false;
@@ -605,6 +630,8 @@ public class PlayerCombat : MonoBehaviour
                 if (state == PlayerState.Attacking) _stateManager.SetPlayerState(PlayerState.Idle);
             }
         }
+
+        _movement.Casting = PlayerClock.time < _castLayerUntil; // on the move: he turns to the camera's way and strafes
 
         if (_castLayer >= 0)
         {
