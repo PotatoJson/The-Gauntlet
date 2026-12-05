@@ -273,6 +273,7 @@ public partial class PlayerCombat : MonoBehaviour
         Hand hand = HandOf(right), other = HandOf(!right);
         float now = PlayerClock.time;
         hand.Down = hand.CanHold = true;
+        if (StyleOf(right) == GauntletStyle.Tether) { hand.CanHold = false; BeginTether(right); return; } // no punch: it aims its chain
         hand.PressedAt = now;
         if (TwinStrike != null && other.Down && now - other.PressedAt <= Together)
         {
@@ -321,7 +322,7 @@ public partial class PlayerCombat : MonoBehaviour
 
     private void StartHeavy(bool right, bool running)
     {
-        if (StyleOf(right) == GauntletStyle.Tether) { ThrowHook(right); return; } // its heavy is the chain
+        if (StyleOf(right) == GauntletStyle.Tether) return; // it only throws its chain
         AttackNode node = running ? right && RunningHeavyRight != null ? RunningHeavyRight : RunningHeavyAttack : HandNode(right, true);
         _isHoldingHeavy = _heavyHand = HandOf(right).Down;
         _heavyRight = right;
@@ -333,6 +334,7 @@ public partial class PlayerCombat : MonoBehaviour
     {
         Hand hand = HandOf(right);
         hand.Down = hand.CanHold = false;
+        if (_tetherPressed && _tetherRight == right) { ThrowHook(); return; }
         if (!_heavyHand || _heavyRight != right) return;
         _heavyHand = false;
         OnHeavyAttackReleased();
@@ -694,6 +696,7 @@ public partial class PlayerCombat : MonoBehaviour
             return;
         }
         if (!free) return;
+        if (running && TryCometDash(right)) return;
         if (_bufferHeavy) StartHeavy(right, running);
         else if (running) AttemptAttack(right && RunningLightRight != null ? RunningLightRight : RunningLightAttack, true, CombatInput.Light);
         else AttemptAttack(HandNode(right, false), false, CombatInput.Light);
@@ -771,7 +774,7 @@ public partial class PlayerCombat : MonoBehaviour
             _stateManager.SetPlayerState(PlayerState.Attacking);
             // The light attacks' states play at this parameter's speed. (Wind on both hands: quicker light punches.)
             _animator.SetFloat(AttackSpeed, (light && _statsManager.Resonance == ElementType.Wind ? ResonantWindSpeed : 1f) * (again ? SameHandSpeed : 1f)
-                                            * (light ? WindJabSpeed(node) : 1f));
+                                            * (light ? WindJabSpeed(node) * BloodWindSpeed(node) : 1f));
             StartClip(node, keepMomentum);
             ConsumeBuffer();
         }

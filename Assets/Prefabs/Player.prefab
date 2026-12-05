@@ -327,7 +327,88 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e4dcbd721ca24a040aedb4334936e376, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerCombat
+  _bloodBurnFx: {fileID: 5965179253508037583, guid: 3dc8d2212f8cc0b43a49b10100e1be72, type: 3}
+  _bloodBerserkFx: {fileID: 2430190175884448897, guid: 7bb81cd9fc358d24dbc46d4fbd76755e, type: 3}
+  _bloodShellFx: {fileID: 5738531138717057644, guid: 62646ab02b628ce428c378b6aacf707d, type: 3}
+  _bloodShatterFx: {fileID: 5878008531768030359, guid: 4f638d8ebe7200b439955b5957e58eca, type: 3}
+  _bloodStoneFx: {fileID: 4438576990337854562, guid: 0fac68cbc811151498f76908e6f77ee2, type: 3}
+  _bloodSurgeFx: {fileID: 3248526872140227048, guid: 00848058387a94b4fa67272478241918, type: 3}
+  _cometFx:
+  - Element: 0
+    Loop: {fileID: 291306853244973933, guid: 289e47c9a71357449a469a4064e9546f, type: 3}
+    Burst: {fileID: 2610464613860271398, guid: a73b1fbb64a3c244097360bf6cbc56ba, type: 3}
+    Extra: {fileID: 0}
+  - Element: 1
+    Loop: {fileID: 748399445107255775, guid: ba31118fd531b614384af0baca2e8143, type: 3}
+    Burst: {fileID: 5100658304461675735, guid: 02be3ca1ec0a27b4d8078d65e7abb70d, type: 3}
+    Extra: {fileID: 8840670192338914024, guid: 06c60ff6b1457b84bbb570a9490eeb14, type: 3}
+  - Element: 2
+    Loop: {fileID: 386131328737737618, guid: 3c9991e8e94c3eb4194619f6b02aad85, type: 3}
+    Burst: {fileID: 1023960605115935486, guid: ecff80afc912c1d49ad6141facc18861, type: 3}
+    Extra: {fileID: 3663612979630533873, guid: d74f6e582b13fd64abe7ec56758d06e6, type: 3}
+  - Element: 4
+    Loop: {fileID: 8607071149341517928, guid: d969363fd27a6e142bc86d37047fbd68, type: 3}
+    Burst: {fileID: 4692825910959983536, guid: 785103abbc8f3084ba5259fe55da7ac1, type: 3}
+    Extra: {fileID: 0}
+  - Element: 3
+    Loop: {fileID: 7923071378142840311, guid: c32771195c6694b4081219e0ac1fb626, type: 3}
+    Burst: {fileID: 595944847331536464, guid: 34f44f2c2ac9e1b4d8d863d607928191, type: 3}
+    Extra: {fileID: 1286000017058784726, guid: 1684b771dd927f046807cae35f767443, type: 3}
+  - Element: 5
+    Loop: {fileID: 7953345024206857547, guid: ae55fb23aa79ede4490d49e9d0da772d, type: 3}
+    Burst: {fileID: 7721744038325307954, guid: a3a0e37816d102a45963ab56e7ffacf1, type: 3}
+    Extra: {fileID: 0}
+  _cooldownRingPrefab: {fileID: 7705454992315713997, guid: 0add6de6b6849684a82adece26da0378, type: 3}
+  _siegeFx:
+  - Element: 1
+    Loop: {fileID: 3775181613874882133, guid: 719d2c2990a111448913e89b033a9fbf, type: 3}
+    Burst: {fileID: 6696943495446682021, guid: 81f45ba5fb88314488f423a71758bd4f, type: 3}
+    Extra: {fileID: 0}
+  - Element: 2
+    Loop: {fileID: 4921849368610723105, guid: 5b712dd9deef1394fac60d495e029745, type: 3}
+    Burst: {fileID: 9044977417282372994, guid: e01bc842777856747b724c48856b40a8, type: 3}
+    Extra: {fileID: 0}
+  - Element: 4
+    Loop: {fileID: 966382207300376389, guid: 4d2ee47882457874a935fa16142eb313, type: 3}
+    Burst: {fileID: 5874038481000250640, guid: 385980b8cad7d54498214f053529d12c, type: 3}
+    Extra: {fileID: 0}
+  - Element: 3
+    Loop: {fileID: 6329059342638322014, guid: c0452886561c0ff4c913318dd3937026, type: 3}
+    Burst: {fileID: 1550894744729969785, guid: bda5867d766bf964bbd01b367135cda7, type: 3}
+    Extra: {fileID: 0}
+  - Element: 5
+    Loop: {fileID: 6007937326539988508, guid: 3beb08b1b38f57744a976f7600aed7a4, type: 3}
+    Burst: {fileID: 7769017924841476705, guid: 897ba00c7f2a7394eb04993a88ec4951, type: 3}
+    Extra: {fileID: 0}
+  _siegeShieldFx: {fileID: 8513665129291129511, guid: b1b3b6087caa0c14cb65b493c480b870, type: 3}
+  _siegeShieldBreakFx: {fileID: 3627125116154644135, guid: 1d45acd46ca785b42af993068d4808c7, type: 3}
   _tetherChain: {fileID: 1414144024428845769}
+  _tetherFx:
+  - Element: 0
+    Loop: {fileID: 0}
+    Burst: {fileID: 3794736768194011918, guid: cf2756ca3b6845b48b5d820a029fd9fa, type: 3}
+    Extra: {fileID: 0}
+  - Element: 1
+    Loop: {fileID: 0}
+    Burst: {fileID: 2598577225836700648, guid: 576eb2c10119a234289181b8a9690835, type: 3}
+    Extra: {fileID: 0}
+  - Element: 2
+    Loop: {fileID: 0}
+    Burst: {fileID: 64760982707615692, guid: 3580f7e3d78a8584098105d776d87536, type: 3}
+    Extra: {fileID: 0}
+  - Element: 4
+    Loop: {fileID: 0}
+    Burst: {fileID: 4883840835879079570, guid: e60962b1905cf0640b92594fea66498d, type: 3}
+    Extra: {fileID: 0}
+  - Element: 3
+    Loop: {fileID: 0}
+    Burst: {fileID: 1923353784582109002, guid: 82c630a98df3c444283664a994d0a9c1, type: 3}
+    Extra: {fileID: 0}
+  - Element: 5
+    Loop: {fileID: 0}
+    Burst: {fileID: 7740375603213610719, guid: 3d61ac6d4335ab248b87241b5176e01e, type: 3}
+    Extra: {fileID: 0}
+  _tetherGripFx: {fileID: 2270217203626660255, guid: af003602dcc2c06448af0485c6530a1c, type: 3}
   StartingLightAttack: {fileID: 11400000, guid: 662f57cf560788945a3c7bef5e62963c, type: 2}
   StartingHeavyAttack: {fileID: 11400000, guid: 781af64f39ab58d46be964c37affb995, type: 2}
   JumpAttack: {fileID: 11400000, guid: 59a4472fb937f54408511cec2e9ceb40, type: 2}

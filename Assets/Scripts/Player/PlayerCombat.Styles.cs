@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -26,15 +27,6 @@ public partial class PlayerCombat
     private const float BloodPerStamina = 0.3f;
     private const float BloodRage = 0.6f; // more, at no health left
 
-    // Tether: the heavy throws a chain.
-    [Header("Tether Gauntlet")]
-    [SerializeField] private LineRenderer _tetherChain;
-    private const float HookSpeed = 45f, HookRange = 14f, HookRadius = 0.45f;
-    private const float HookPullSeconds = 0.22f, HookStopShort = 1.8f;
-    private const float HookHeavyWeight = 1.5f; // heavier than this, or a boss: the player goes to it
-    private const float HookDamage = 0.6f, HookStun = 0.6f, HookStamina = 15f;
-    private bool _hooking;
-
     private void TickStyles()
     {
         if (_stateManager.GetCurrentState() != PlayerState.Attacking)
@@ -44,6 +36,9 @@ public partial class PlayerCombat
             _cometSpeed = Mathf.Max(v.magnitude, _cometSpeed - CometDecay * PlayerClock.deltaTime);
         }
         else _cometSpeed = Mathf.Max(0f, _cometSpeed - CometDecay * PlayerClock.deltaTime);
+        TickSiege();
+        TickTether();
+        TickBlood();
     }
 
     private float StyleDamage(GauntletStyle style)
@@ -52,7 +47,7 @@ public partial class PlayerCombat
         {
             case GauntletStyle.Conduit: return ConduitDamage;
             case GauntletStyle.Comet: return Mathf.Lerp(CometSlow, CometFast, Mathf.InverseLerp(0f, _movement.sprintSpeed, _cometSpeed));
-            case GauntletStyle.Bloodbound: return 1f + BloodRage * (1f - Mathf.Clamp01(_healthScript.HealthPercentage));
+            case GauntletStyle.Bloodbound: return (1f + BloodRage * (1f - Mathf.Clamp01(_healthScript.HealthPercentage))) * (Berserk ? BerserkDamage : 1f);
             default: return 1f;
         }
     }
@@ -60,10 +55,224 @@ public partial class PlayerCombat
     private void SiegeShockwave(RunTimeGauntlet gauntlet, int damage)
     {
         if (_currentAttackType != CombatInput.Heavy || _swingCharge < SiegeWaveAt) return;
-        Vector3 at = transform.position + transform.forward * 1.6f;
-        StyleAttunement.Burst(_healthScript, at, SiegeWaveRadius + SiegeWaveGrowth * _swingCharge, gauntlet.Element, 1, damage * SiegeWaveShare, this);
+        float radius = SiegeWaveRadius + SiegeWaveGrowth * _swingCharge;
+        if (gauntlet.Element == ElementType.Physical)
+            StyleAttunement.Burst(_healthScript, transform.position + transform.forward * 1.6f, radius, gauntlet.Element, 1, damage * SiegeWaveShare, this);
+        else SiegeRelease(gauntlet.Element, radius, damage * SiegeWaveShare);
         if (PlayerCamera.Instance != null) PlayerCamera.Instance.Kick(transform.forward, 0.2f);
         HitFeel.Rumble(0.6f, 0.8f, 0.18f);
+    }
+
+    // ---- Siege, with an element: a field round the player while it charges, and its own wave at the end.
+    [System.Serializable]
+    public struct ElementFx { public ElementType Element; public GameObject Loop, Burst, Extra; }
+
+    [Header("Siege Gauntlet")]
+    [SerializeField] private ElementFx[] _siegeFx;
+    [SerializeField] private GameObject _siegeShieldFx, _siegeShieldBreakFx;
+    private const float SiegeFieldRadius = 4f;   // the prefabs are drawn this wide
+    private const float SiegeTickSeconds = 0.6f; // Fire's pulse and Lightning's zap; the Fire field's ring keeps this time too
+    private const float SiegeTickShare = 0.15f;  // of the hand's damage, a tick
+    private const float SiegeIceSlow = 0.5f;
+    private const float SiegeWindPull = 1.6f, SiegeWindStop = 1.5f; // metres a second, and how near it stops
+    private const float SiegeEarthTaken = 0.6f, SiegeEarthReflect = 0.3f;
+    private const float SiegeZapStun = 0.25f;
+    private const float SiegeWindShove = 3.5f, SiegeQuakeStun = 1.2f, SiegeShieldSeconds = 8f;
+    private const int StormStrikes = 3;
+    private const float StormGap = 0.3f, StormShare = 0.5f; // each strike, of the wave
+
+    private GameObject _siegeField, _siegeShield;
+    private bool _siegeFieldOn;
+    private float _siegeTick;
+    private List<BaseEnemy> _siegeSlowed = new List<BaseEnemy>(), _siegeInside = new List<BaseEnemy>();
+
+    private static ElementFx Fx(ElementFx[] set, ElementType element)
+    {
+        if (set != null) foreach (ElementFx fx in set) if (fx.Element == element) return fx;
+        return default;
+    }
+
+    private static bool IsBoss(BaseEnemy enemy) => enemy is DemonBoss || enemy is HellLord || enemy is InkShadow;
+
+    private static readonly HashSet<BaseEnemy> _around = new HashSet<BaseEnemy>();
+    private static HashSet<BaseEnemy> EnemiesAround(Vector3 at, float radius)
+    {
+        _around.Clear();
+        foreach (Collider hit in Physics.OverlapSphere(at, radius))
+        {
+            BaseEnemy enemy = hit.GetComponentInParent<BaseEnemy>();
+            if (enemy != null && !enemy.IsDead()) _around.Add(enemy);
+        }
+        return _around;
+    }
+
+    // Through nextPosition: a hit enemy moves by root motion with the agent's own updates off, so Move() does nothing.
+    private static void Drag(BaseEnemy enemy, Vector3 by)
+    {
+        if (!enemy.TryGetComponent(out UnityEngine.AI.NavMeshAgent agent) || !agent.isOnNavMesh) return;
+        agent.nextPosition = enemy.transform.position + by;
+        enemy.transform.position = agent.nextPosition;
+    }
+
+    private static IEnumerator Shove(BaseEnemy enemy, Vector3 by, float seconds)
+    {
+        for (float t = 0f; t < seconds && enemy != null && !enemy.IsDead(); t += Time.deltaTime)
+        {
+            Drag(enemy, by * (Time.deltaTime / seconds));
+            yield return null;
+        }
+    }
+
+    // The feel of a hit landing: the enemy caught for an instant and flashing, the camera nudged, the pad shaking.
+    private static void Feel(BaseEnemy enemy, HitStrength strength) => HitFeel.EnemyHit(enemy, enemy.IsDead() ? HitStrength.Kill : strength);
+
+    // Hurts without the flinch, as a burn's tick does (but felt, lightly).
+    private static void Sear(BaseEnemy enemy, float damage)
+    {
+        BaseEnemy.IsDotTick = true;
+        try { enemy.TakeDamage(damage); HitFeel.EnemyHit(enemy, enemy.IsDead() ? HitStrength.Kill : HitStrength.Light); }
+        finally { BaseEnemy.IsDotTick = false; }
+    }
+
+    private static GameObject Spawn(GameObject prefab, Vector3 at, float scale = 1f, Transform under = null)
+    {
+        if (prefab == null) return null;
+        GameObject fx = Instantiate(prefab, at, Quaternion.identity, under);
+        fx.transform.localScale = prefab.transform.localScale * scale;
+        return fx;
+    }
+
+    /// <summary>The element of the Siege hand now charging; Physical if there's none.</summary>
+    private ElementType SiegeElement()
+    {
+        if (!_isCharging || _currentAttackNode == null) return ElementType.Physical;
+        AttackPassive passive = CurrentPassive;
+        return passive.Style == GauntletStyle.Siege ? passive.Element : ElementType.Physical;
+    }
+
+    private void TickSiege()
+    {
+        ElementType element = SiegeElement();
+        if (element == ElementType.Physical) { EndSiegeField(); return; }
+
+        if (!_siegeFieldOn)
+        {
+            _siegeFieldOn = true;
+            _siegeField = Spawn(Fx(_siegeFx, element).Loop, EnemyFx.FloorUnder(transform.position), 1f, transform);
+            _siegeTick = SiegeTickSeconds;
+        }
+        _siegeTick -= PlayerClock.deltaTime;
+        bool tick = _siegeTick <= 0f;
+        if (tick) _siegeTick += SiegeTickSeconds;
+        float tickDamage = _statsManager.DamageOf(_currentAttackNode.StrikingHand == StrikeHand.Right) * SiegeTickShare;
+
+        _siegeInside.Clear();
+        foreach (BaseEnemy enemy in EnemiesAround(transform.position, SiegeFieldRadius))
+        {
+            bool boss = IsBoss(enemy);
+            switch (element)
+            {
+                case ElementType.Ice:
+                    // ponytail: overrides a frost stack's own slow while inside; share one multiplier stack if that matters
+                    enemy.SetSpeedMultiplier(SiegeIceSlow);
+                    _siegeInside.Add(enemy);
+                    break;
+                case ElementType.Wind:
+                    Vector3 to = Vector3.ProjectOnPlane(transform.position - enemy.transform.position, Vector3.up);
+                    if (!boss && to.magnitude > SiegeWindStop)
+                        Drag(enemy, to.normalized * (SiegeWindPull * PlayerClock.deltaTime / Mathf.Max(0.5f, enemy.weight)));
+                    break;
+                case ElementType.Fire:
+                    if (tick) Sear(enemy, tickDamage);
+                    break;
+                case ElementType.Lightning:
+                    if (!tick) break;
+                    Sear(enemy, tickDamage);
+                    if (!boss && !enemy.IsDead()) enemy.ApplyStun(SiegeZapStun);
+                    break;
+            }
+        }
+        foreach (BaseEnemy was in _siegeSlowed)
+            if (was != null && !_siegeInside.Contains(was)) was.ResetSpeedMultiplier();
+        (_siegeSlowed, _siegeInside) = (_siegeInside, _siegeSlowed);
+    }
+
+    private void EndSiegeField()
+    {
+        if (!_siegeFieldOn) return;
+        _siegeFieldOn = false;
+        foreach (BaseEnemy was in _siegeSlowed) if (was != null) was.ResetSpeedMultiplier();
+        _siegeSlowed.Clear();
+        if (_siegeField == null) return;
+        _siegeField.transform.SetParent(null);
+        foreach (ParticleSystem system in _siegeField.GetComponentsInChildren<ParticleSystem>()) system.Stop();
+        Destroy(_siegeField, 1.5f);
+        _siegeField = null;
+    }
+
+    private void SiegeRelease(ElementType element, float radius, float damage)
+    {
+        Vector3 at = transform.position;
+        Spawn(Fx(_siegeFx, element).Burst, EnemyFx.FloorUnder(at), radius / SiegeFieldRadius);
+        FMODUnity.RuntimeManager.PlayOneShot("event:/Gauntlet/Siege_" + element, at);
+        StyleAttunement.Burst(_healthScript, at, radius, element, 1, damage, this, true);
+        HitFeel.SlowBeat(0.35f, 0.05f, 0.12f);
+
+        foreach (BaseEnemy enemy in EnemiesAround(at, radius))
+        {
+            Feel(enemy, HitStrength.Heavy);
+            if (IsBoss(enemy)) continue;
+            if (element == ElementType.Earth) enemy.ApplyStun(SiegeQuakeStun);
+            else if (element == ElementType.Wind)
+            {
+                Vector3 away = Vector3.ProjectOnPlane(enemy.transform.position - at, Vector3.up).normalized;
+                enemy.StartCoroutine(Shove(enemy, away * SiegeWindShove / Mathf.Max(0.5f, enemy.weight), 0.2f));
+            }
+        }
+        if (element == ElementType.Lightning) StartCoroutine(Storm(at, radius, damage * StormShare));
+        if (element == ElementType.Earth)
+        {
+            if (_siegeShield != null) Destroy(_siegeShield);
+            _siegeShield = Spawn(_siegeShieldFx, transform.position, 1f, transform);
+            if (_siegeShield != null) Destroy(_siegeShield, SiegeShieldSeconds);
+        }
+    }
+
+    private IEnumerator Storm(Vector3 at, float radius, float damage)
+    {
+        for (int i = 0; i < StormStrikes; i++)
+        {
+            yield return new WaitForSeconds(StormGap);
+            foreach (BaseEnemy enemy in EnemiesAround(at, radius))
+            {
+                Sear(enemy, damage);
+                if (!IsBoss(enemy) && !enemy.IsDead()) enemy.ApplyStun(SiegeZapStun);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A hit coming in on an Earth Siege hand (PlayerHealth asks): its stone shield takes one whole, and breaks (true);
+    /// while it charges, less gets through and some goes back.
+    /// </summary>
+    public bool StyleGuards(ref float damage, BaseEnemy attacker)
+    {
+        if (_dashShielded) return true; // behind a Comet dash's wall of earth
+        if (_siegeShield != null)
+        {
+            Destroy(_siegeShield);
+            _siegeShield = null;
+            Spawn(_siegeShieldBreakFx, transform.position);
+            if (PlayerCamera.Instance != null) PlayerCamera.Instance.Kick(-transform.forward, 0.15f);
+            HitFeel.Rumble(0.6f, 0.7f, 0.15f);
+            FMODUnity.RuntimeManager.PlayOneShot("event:/Gauntlet/Siege_Shield_Break", transform.position);
+            return true;
+        }
+        if (BloodGuards(ref damage, attacker)) return true;
+        if (SiegeElement() != ElementType.Earth) return false;
+        if (attacker != null && !attacker.IsDead()) Sear(attacker, damage * SiegeEarthReflect);
+        damage *= SiegeEarthTaken;
+        return false;
     }
 
     /// <summary>A Bloodbound hand's punch: paid in health. True if it was one.</summary>
@@ -71,6 +280,7 @@ public partial class PlayerCombat
     {
         if (node.StrikingHand == StrikeHand.Both || StyleOf(node.StrikingHand == StrikeHand.Right) != GauntletStyle.Bloodbound) return false;
         _healthScript.Spend(node.StaminaCost * BloodPerStamina);
+        BloodSpent(node.StaminaCost * BloodPerStamina, GauntletOf(node.StrikingHand == StrikeHand.Right).Element);
         return true;
     }
 
@@ -104,117 +314,4 @@ public partial class PlayerCombat
         _castingRight = wasRight;
     }
 
-    // ---- Tether
-    private void ThrowHook(bool right)
-    {
-        if (_hooking) return;
-        if (_stateManager.IsInCombat)
-        {
-            if (!_staminaScript.HasEnoughStamina(HookStamina)) { ConsumeBuffer(); return; }
-            _staminaScript.ConsumeStamina(HookStamina);
-        }
-        ConsumeBuffer();
-        _isHoldingHeavy = _heavyHand = false;
-        StartCoroutine(Hook(right));
-    }
-
-    private IEnumerator Hook(bool right)
-    {
-        _hooking = true;
-        HitboxController fist = right ? _rightHitbox : _leftHitbox;
-        RunTimeGauntlet gauntlet = right ? _statsManager.PrimaryGauntlet : _statsManager.SecondaryGauntlet;
-
-        // Where to: the lock-on reticle's point, or the way the camera looks at hand height.
-        Vector3 from = fist.transform.position;
-        Vector3 dir;
-        if (LockTarget != null && PlayerCamera.Instance.LockOnPoint(out Vector3 mid, out _)) dir = (mid - from).normalized;
-        else dir = FireAim();
-        Vector3 flat = Vector3.ProjectOnPlane(dir, Vector3.up);
-        if (flat.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(flat);
-
-        _currentAttackNode = null;
-        _stateManager.CarryMomentum = false;
-        _stateManager.CanCancelAttack = false;
-        _stateManager.SetPlayerState(PlayerState.Attacking);
-        _comboQueued = true; // the throw clip's EndAttack mustn't end this
-        _animator.CrossFadeInFixedTime("Fire_PalmThrow_" + (right ? "R" : "L"), 0.08f, 0, 0f);
-        if (_tetherChain != null)
-        {
-            Color trim = gauntlet != null && gauntlet.BaseGauntlet != null ? gauntlet.BaseGauntlet.TrimColour : Color.white;
-            _tetherChain.startColor = Color.Lerp(trim, Color.white, 0.4f);
-            _tetherChain.endColor = trim;
-            _tetherChain.enabled = true;
-        }
-
-        // Out, until it catches an enemy or a wall, or runs out of chain.
-        Vector3 tip = from;
-        BaseEnemy caught = null;
-        for (float out_ = 0f; out_ < HookRange && caught == null && Hooked(); )
-        {
-            float step = HookSpeed * PlayerClock.deltaTime;
-            bool wall = false;
-            foreach (RaycastHit hit in Physics.SphereCastAll(tip, HookRadius, dir, step, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
-            {
-                if (hit.transform.root == transform.root) continue;
-                BaseEnemy enemy = hit.collider.GetComponentInParent<BaseEnemy>();
-                if (enemy != null && !enemy.IsDead()) { caught = enemy; break; }
-                if (enemy == null && !hit.collider.isTrigger) wall = true;
-            }
-            if (wall && caught == null) break;
-            tip += dir * step;
-            out_ += step;
-            DrawChain(fist.transform.position, caught != null ? Mid(caught) : tip);
-            yield return null;
-        }
-
-        if (caught != null && Hooked())
-        {
-            float damage = _statsManager.DamageOf(right) * HookDamage;
-            bool heavy = caught.weight > HookHeavyWeight || caught is DemonBoss || caught is HellLord || caught is InkShadow;
-            if (!heavy) caught.ApplyStun(HookStun);
-            caught.TakeDamage(damage);
-            ElementReactions.OnHit(fist, gauntlet != null ? gauntlet.Element : ElementType.Physical, PassiveFor(right), caught, damage, 1f);
-
-            UnityEngine.AI.NavMeshAgent agent = caught.GetComponent<UnityEngine.AI.NavMeshAgent>();
-            CharacterController body = GetComponent<CharacterController>();
-            for (float t = 0f; t < HookPullSeconds && Hooked() && !caught.IsDead(); t += PlayerClock.deltaTime)
-            {
-                float share = Mathf.Min(1f, PlayerClock.deltaTime / Mathf.Max(0.01f, HookPullSeconds - t));
-                Vector3 between = Vector3.ProjectOnPlane(caught.transform.position - transform.position, Vector3.up);
-                Vector3 gap = between - between.normalized * HookStopShort; // how far apart they still are, past arm's length
-                if (heavy) body.Move(gap * share);                          // the player goes to it
-                else if (agent != null && agent.isOnNavMesh)                // it comes to the player
-                {
-                    agent.nextPosition = caught.transform.position - gap * share;
-                    caught.transform.position = agent.nextPosition;
-                }
-                DrawChain(fist.transform.position, Mid(caught));
-                yield return null;
-            }
-        }
-
-        if (_tetherChain != null) _tetherChain.enabled = false;
-        _hooking = false;
-        if (_currentAttackNode == null)
-        {
-            _comboQueued = _canCombo = false;
-            _stateManager.CanCancelAttack = false;
-            if (_stateManager.GetCurrentState() == PlayerState.Attacking) _stateManager.SetPlayerState(PlayerState.Idle);
-        }
-    }
-
-    private bool Hooked()
-    {
-        PlayerState state = _stateManager.GetCurrentState();
-        return !_healthScript.IsDead && state != PlayerState.Staggered && state != PlayerState.Trapped;
-    }
-
-    private static Vector3 Mid(BaseEnemy enemy) => enemy.transform.position + Vector3.up * 1f;
-
-    private void DrawChain(Vector3 a, Vector3 b)
-    {
-        if (_tetherChain == null) return;
-        _tetherChain.SetPosition(0, a);
-        _tetherChain.SetPosition(1, b);
-    }
 }

@@ -970,6 +970,13 @@ public abstract class BaseEnemy : MonoBehaviour
         StartCoroutine(StunRoutine(duration));
     }
 
+    /// <summary>Caught and held (a Tether's chain): a stun that stops a charge too.</summary>
+    public void Seize(float duration)
+    {
+        isCharging = false;
+        ApplyStun(duration);
+    }
+
     private IEnumerator StunRoutine(float duration)
     {
         isStunned = true;

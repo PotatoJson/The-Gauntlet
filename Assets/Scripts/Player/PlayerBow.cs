@@ -170,8 +170,9 @@ public class PlayerBow : MonoBehaviour
         // Over the right shoulder while a bow is out, and a little zoom as a shot is drawn.
         if (PlayerCamera.Instance != null)
         {
-            PlayerCamera.Instance.AimTarget = IsActive ? 1f : 0f;
-            PlayerCamera.Instance.DrawTarget = Draw;
+            bool tether = TryGetComponent(out PlayerCombat combat) && combat.TetherAiming; // a chain being aimed looks down the same view
+            PlayerCamera.Instance.AimTarget = IsActive || tether ? 1f : 0f;
+            PlayerCamera.Instance.DrawTarget = tether ? combat.TetherCharge : Draw;
         }
 
         UpdateCharge();

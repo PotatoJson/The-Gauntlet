@@ -362,6 +362,12 @@ public class PlayerHealth : MonoBehaviour
         // attack lands here, whatever its own damage field: swords, fireballs, beams, boss slams.
         BaseEnemy source = attacker != null ? attacker.GetComponentInParent<BaseEnemy>() : null;
         if (source != null) damage *= source.DamageScale;
+        if (TryGetComponent(out PlayerCombat siege) && siege.StyleGuards(ref damage, source))
+        {
+            isInvincible = true; // the rest of that attack doesn't get through either
+            invincibilityTimer = invincibilityDuration;
+            return;
+        }
 
         bool blocked = guard != null && guard.Block(attacker, ref damage, ref poiseDamage);
 

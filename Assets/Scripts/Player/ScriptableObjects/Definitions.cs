@@ -32,7 +32,7 @@ public enum GauntletStyle
     Swift, // quick jabs and a quick step, no heavy attack (PlayerCombat, PlayerMovement)
     // The rest change only the hand they're on (PlayerCombat):
     Siege,      // no light punch: every press charges, which nothing breaks; a full charge sends out a shockwave
-    Tether,     // its heavy is a chain hook: small enemies are pulled in, the player to big ones (TetherHook)
+    Tether,     // no punches: held, it aims a chain that pulls small enemies in (stunned) and the player to big ones
     Conduit,    // weaker punches that give back mana; a skill cast from it goes off twice
     Comet,      // hits as hard as the player was just moving fast
     Bloodbound, // punches cost health, not stamina; hits heal, and land harder the lower the health

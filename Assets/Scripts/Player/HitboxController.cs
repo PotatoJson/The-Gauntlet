@@ -52,14 +52,13 @@ public class HitboxController : MonoBehaviour
 
     // A Conduit hand's hit gives back mana; a Bloodbound one's heals.
     private const float ConduitManaShare = 0.2f; // of a skill's cost
-    private const float BloodHeal = 0.2f;        // of the hit
 
-    private void StyleOnHit()
+    private void StyleOnHit(BaseEnemy enemy)
     {
         if (_passive.Style == GauntletStyle.Conduit && GetComponentInParent<PlayerMana>() is PlayerMana mana)
             mana.RestoreMana(mana.SkillCost * ConduitManaShare);
-        else if (_passive.Style == GauntletStyle.Bloodbound && GetComponentInParent<PlayerHealth>() is PlayerHealth health)
-            health.Heal(_currentDamage * BloodHeal);
+        else if (_passive.Style == GauntletStyle.Bloodbound && GetComponentInParent<PlayerCombat>() is PlayerCombat combat)
+            combat.BloodHit(enemy, _currentDamage, _passive.Element);
     }
 
     public void DisableCollider()
@@ -137,7 +136,7 @@ public class HitboxController : MonoBehaviour
                 AttackPassiveEffects.OnHit(_passive, enemyScript, _currentDamage, _currentAttackType, this);
                 // Two gauntlets of different elements: this one's builds up, and reacts with the other's.
                 ElementReactions.OnPunch(this, _element, _passive, enemyScript, _currentDamage, _currentAttackType == CombatInput.Heavy);
-                StyleOnHit();
+                StyleOnHit(enemyScript);
 
                 if (_currentAttackType == CombatInput.Heavy)
                 {

@@ -12,11 +12,14 @@ public static class StyleAttunement
     private const float StunSeconds = 0.8f;
     private const float ShieldSeconds = 4f;
 
-    public static void Burst(PlayerHealth player, Vector3 at, float radius, ElementType element, int tier, float damage, MonoBehaviour runner)
+    public static void Burst(PlayerHealth player, Vector3 at, float radius, ElementType element, int tier, float damage, MonoBehaviour runner, bool bare = false)
     {
         var passive = new AttackPassive { Active = true, Element = element, Tier = Mathf.Max(1, tier) };
-        HellFx.ElementWave(at, radius, PlayerBow.Colour(element));
-        if (element == ElementType.Earth) player.GrantCrystalShield(ShieldSeconds, ElementReactions.EarthColour);
+        if (!bare) // bare: the caller shows its own effect, and gives no shield
+        {
+            HellFx.ElementWave(at, radius, PlayerBow.Colour(element));
+            if (element == ElementType.Earth) player.GrantCrystalShield(ShieldSeconds, ElementReactions.EarthColour);
+        }
 
         var caught = new HashSet<BaseEnemy>();
         foreach (Collider hit in Physics.OverlapSphere(at, radius))
