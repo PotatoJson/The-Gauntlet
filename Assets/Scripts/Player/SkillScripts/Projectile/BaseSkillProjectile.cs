@@ -57,6 +57,7 @@ public abstract class BaseSkillProjectile : MonoBehaviour
     {
         if (enemy.IsDead()) return;
         enemy.TakeDamage(damage);
+        HitFeel.EnemyHit(enemy, enemy.IsDead() ? HitStrength.Kill : HitStrength.Heavy); // whatever its damage (BaseEnemy only reacts to a hard one)
         ElementReactions.OnHit(_fist, _element, _gem, enemy, damage, hits);
     }
 

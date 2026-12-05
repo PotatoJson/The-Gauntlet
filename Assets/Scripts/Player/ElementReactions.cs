@@ -325,7 +325,7 @@ public static class ElementReactions
         HitFeel.InMelee = true;
         try { enemy.TakeDamage(Mathf.Max(1f, damage)); }
         finally { HitFeel.InMelee = false; }
-        if (!enemy.IsDead()) HitFlash.For(enemy).Flash(0.07f);
+        HitFeel.EnemyHit(enemy, enemy.IsDead() ? HitStrength.Kill : HitStrength.Light); // (the punched one's own reaction is the punch's: one hit, one reaction)
     }
 
     // Locked up: the same freeze the Frost status uses (it stacks safely with hit-stops and other freezes).

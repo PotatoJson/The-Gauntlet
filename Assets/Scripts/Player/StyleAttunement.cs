@@ -29,6 +29,7 @@ public static class StyleAttunement
 
             int dealt = Mathf.Max(1, Mathf.RoundToInt(damage * passive.Strength));
             enemy.TakeDamage(dealt);
+            HitFeel.EnemyHit(enemy, enemy.IsDead() ? HitStrength.Kill : HitStrength.Heavy);
             if (enemy.IsDead()) continue;
             AttackPassiveEffects.OnHit(passive, enemy, dealt, CombatInput.Light, runner);
             bool boss = enemy is DemonBoss || enemy is HellLord || enemy is InkShadow;

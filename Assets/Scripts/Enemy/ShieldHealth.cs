@@ -45,6 +45,7 @@ public class ShieldHealth : MonoBehaviour
         FMODUnity.RuntimeManager.PlayOneShot("event:/Enemies/Shield_Block", transform.position);
         RegisterShieldHit(hitbox);
         Debug.Log($"{gameObject.name}: Shield hit for {hitbox.CurrentDamage} damage by {other.name}.");
+        hitbox.Recoil(); // the fist stopped dead on it
         ApplyDamage(hitbox.CurrentDamage);
         hitbox.DisableCollider();
     }
@@ -79,6 +80,10 @@ public class ShieldHealth : MonoBehaviour
         isBroken = true;
         shieldCollider.enabled = false;
         ownerEnemy?.OnShieldBroken();
+        // The shield giving way: the hardest hit there is on it.
+        if (ownerEnemy != null) HitFeel.EnemyHit(ownerEnemy, HitStrength.Heavy);
+        HitFeel.SlowBeat(0.35f, 0.06f, 0.12f);
+        HitFeel.Rumble(0.8f, 1f, 0.2f);
         Destroy(gameObject);
     }
 }

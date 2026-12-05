@@ -31,6 +31,9 @@ public class ChamberData
              "and the roll picks a fresh mix of enemies for them (see EncounterRoller). Untick for a scripted room " +
              "that must always spawn exactly what's placed.")]
     public bool randomizeEncounter = true;
+    [Tooltip("A rolled fight here only uses the enemy types placed in this room: for the first rooms of the game, " +
+             "so a new player isn't handed a shield or a spinner before they've thrown ten punches.")]
+    public bool onlyPlacedTypes = false;
 
     [Header("Spawn Point Containers")]
     [Tooltip("Parent GameObject containing all Grunt spawn points. Leave empty if none.")]
@@ -72,6 +75,8 @@ public class ChamberData
     // Rolled waves still to come; the room isn't clear until they've come and been beaten.
     [System.NonSerialized] public List<List<EncounterRoller.Spawn>> pendingWaves = new List<List<EncounterRoller.Spawn>>();
     [System.NonSerialized] public bool waveIncoming;
+    // How many were alive in the room as its latest wave arrived: the next comes when most of those are dead.
+    [System.NonSerialized] public int waveSize;
 }
 
 public class EnemySpawner : MonoBehaviour
@@ -101,6 +106,8 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField] private float enemyHealthMultiplier = 1f;
     [Tooltip("...and its hits do this much damage: 1 is the prefab's own.")]
     [SerializeField] private float enemyDamageMultiplier = 1f;
+    [Tooltip("Potions refilled by each cleared room. The deepest level's rooms are the biggest: it gives more.")]
+    [SerializeField] private int potionsPerClear = 1;
 
     [Header("Random Encounters")]
     [SerializeField, Range(0f, 0.5f), Tooltip("A rolled room's budget varies this much either way from what was placed.")]
@@ -109,8 +116,8 @@ public class EnemySpawner : MonoBehaviour
     private int enemiesPerWave = 7;
     [SerializeField, Tooltip("No room comes in more waves than this; a bigger room just has bigger waves.")]
     private int maxWaves = 3;
-    [SerializeField, Tooltip("The next wave comes when this many of the current one are left.")]
-    private int nextWaveAt = 1;
+    [SerializeField, Range(0.3f, 1f), Tooltip("The next wave comes once this much of what's in the room has been killed: before the last of them falls, so the fight never stops to wait.")]
+    private float nextWaveAfterKilled = 0.67f;
 
     // Every enemy comes through here, so the level's difficulty reaches all of them.
     private GameObject SpawnEnemy(GameObject prefab, Vector3 position, Quaternion rotation)
@@ -265,6 +272,10 @@ public class EnemySpawner : MonoBehaviour
     {
         foreach (EncounterRoller.Spawn spawn in wave)
             chamber.activeEnemies.Add(SpawnEnemy(spawn.Prefab, spawn.Position, spawn.Rotation));
+
+        chamber.waveSize = 0;
+        foreach (GameObject enemy in chamber.activeEnemies)
+            if (enemy != null && enemy.TryGetComponent(out BaseEnemy stats) && !stats.IsDead()) chamber.waveSize++;
     }
 
     // A later wave is telegraphed: the floor flares where each one will appear, then they're there. Any spawn too
@@ -364,7 +375,7 @@ public class EnemySpawner : MonoBehaviour
             int alive = 0;
             foreach (GameObject enemy in chamber.activeEnemies)
                 if (enemy.TryGetComponent(out BaseEnemy stats) && !stats.IsDead()) alive++;
-            if (alive <= nextWaveAt) StartCoroutine(NextWave(chamber));
+            if (alive <= Mathf.RoundToInt(chamber.waveSize * (1f - nextWaveAfterKilled))) StartCoroutine(NextWave(chamber));
             return;
         }
 
@@ -382,10 +393,10 @@ public class EnemySpawner : MonoBehaviour
         StoryDialogue.ChamberCleared();
         ChamberCleared?.Invoke();
 
-        // Every cleared room refills one potion. It used to come from the reward pickup, and the later levels have
+        // Every cleared room refills a potion (more where the level says so). It used to come from the reward pickup, and the later levels have
         // few of those, so the hardest fights were the ones with no healing left. Before the save, so it keeps it.
         PlayerHealth player = FindFirstObjectByType<PlayerHealth>();
-        if (player != null) player.AddPotion();
+        for (int i = 0; i < potionsPerClear && player != null; i++) player.AddPotion();
         InteractableHighlight.ShowNear(player != null ? player.transform.position : transform.position);
 
         // Clearing a room is a checkpoint (arriving in a level is the other). It's written once the doors (and the boss

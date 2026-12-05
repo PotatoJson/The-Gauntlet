@@ -197,7 +197,7 @@ public partial class PlayerCombat
                 }
             }
             Catch(caught, right, element, fx);
-            if (second != null) Catch(second, right, element, fx);
+            if (second != null) { Catch(second, right, element, fx); Feel(second, HitStrength.Light); }
             if (_tetherChain != null && second != null) _tetherChain.positionCount = 3;
 
             // The bite, felt: the enemy flashes and the world catches for a beat, the camera's tugged its way, the chain

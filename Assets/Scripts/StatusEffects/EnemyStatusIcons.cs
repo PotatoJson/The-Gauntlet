@@ -133,8 +133,7 @@ public class EnemyStatusIcons : MonoBehaviour
 
         if (_status == null) _status = _enemy.GetComponent<StatusManager>();
 
-        // Sit above the head (in world space, whatever way the enemy is facing) and face the camera; under the top of the
-        // screen where the head's above that.
+        // Sit above the head (in world space, whatever way the enemy is facing) and face the camera.
         if (_top < 0f) _top = ReactionMeter.TopOf(_enemy);
         transform.position = ReactionMeter.Over(_enemy, _top, out float size);
         transform.localScale = Vector3.one * (size * ReactionMeter.IconScale / Mathf.Max(0.01f, _enemy.transform.lossyScale.y));

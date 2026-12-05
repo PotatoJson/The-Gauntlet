@@ -758,6 +758,7 @@ public partial class PlayerCombat : MonoBehaviour
                          && !IsSwiftHand(node.StrikingHand == StrikeHand.Right);
             _lastHand = node.StrikingHand;
             _lastPunch = _attackStarted = PlayerClock.time;
+            DisarmTargetHitbox(); // the last punch's, if this one's come before its own clip put it away
             _armed = false;
             _swingCharge = 0f;
             _runningAttack = keepMomentum && _stateManager.GetCurrentState() != PlayerState.Airborne;
@@ -838,17 +839,20 @@ public partial class PlayerCombat : MonoBehaviour
         // FREE-AIM BEHAVIOR
         else
         {
-            // Only allow free-aim snapping if the rotation is unlocked (hitbox is armed / active frames)
-            if (_isRotationLocked) return;
+            // He turns to the way the stick's held while the punch winds up (or charges), easing round so he's there by
+            // the time it lands, and holds that through the hit and after: no snapping round as the fist goes out.
+            if (!_isRotationLocked || _currentAttackNode == null) return;
 
-            Vector3 snapDir = _stateManager.MoveDirectionIntent;
-            if (snapDir != Vector3.zero)
+            Vector3 way = _stateManager.MoveDirectionIntent;
+            if (way != Vector3.zero)
             {
-                Quaternion targetRotation = Quaternion.LookRotation(snapDir);
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, 30f * PlayerClock.deltaTime);
+                Quaternion targetRotation = Quaternion.LookRotation(way);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, (_runningAttack ? RunningTurn : WindUpTurn) * PlayerClock.deltaTime);
             }
         }
     }
+
+    private const float WindUpTurn = 14f, RunningTurn = 5f; // how quickly he comes round as a punch winds up; a running one arcs
 
     // Heavy charge VFX: one per fist, built the first time that hand charges.
     private ChargePulseVFX _leftChargeVfx, _rightChargeVfx, _activeChargeVfx;

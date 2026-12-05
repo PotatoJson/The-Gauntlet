@@ -51,6 +51,7 @@ public class HitboxController : MonoBehaviour
     }
 
     // A Conduit hand's hit gives back mana; a Bloodbound one's heals.
+    private const float LightHitstop = 0.05f;    // his own pause as a light punch lands
     private const float ConduitManaShare = 0.2f; // of a skill's cost
 
     private void StyleOnHit(BaseEnemy enemy)
@@ -59,6 +60,21 @@ public class HitboxController : MonoBehaviour
             mana.RestoreMana(mana.SkillCost * ConduitManaShare);
         else if (_passive.Style == GauntletStyle.Bloodbound && GetComponentInParent<PlayerCombat>() is PlayerCombat combat)
             combat.BloodHit(enemy, _currentDamage, _passive.Element);
+    }
+
+    /// <summary>The fist stopped by something that doesn't give (a shield): his own pause, and the knock of it.</summary>
+    public void Recoil()
+    {
+        if (!_collider.enabled) return; // once a swing
+        StartCoroutine(HitstopRoutine(_currentAttackType == CombatInput.Heavy ? 0.1f : 0.06f));
+        Jolt(-0.08f);
+    }
+
+    // The camera nudged along the punch (or, less than nothing, back off it), and the pad shaking.
+    private void Jolt(float nudge)
+    {
+        if (PlayerCamera.Instance != null) PlayerCamera.Instance.Kick(transform.root.forward * Mathf.Sign(nudge), Mathf.Abs(nudge));
+        HitFeel.Rumble(0.3f, 0.5f, 0.1f);
     }
 
     public void DisableCollider()
@@ -84,8 +100,9 @@ public class HitboxController : MonoBehaviour
             if (_alreadyHit.Add(other.gameObject))
             {
                 punchable.OnPunched(other.ClosestPoint(transform.position), _currentAttackType == CombatInput.Heavy);
+                Jolt(_currentAttackType == CombatInput.Heavy ? 0.09f : 0.04f);
                 FMODUnity.RuntimeManager.PlayOneShot("event:/Combat/Impact_Light", other.transform.position);
-                StartCoroutine(HitstopRoutine(0.05f));
+                StartCoroutine(HitstopRoutine(LightHitstop));
             }
             return;
         }
@@ -146,7 +163,7 @@ public class HitboxController : MonoBehaviour
                 else if (_currentAttackType == CombatInput.Light)
                 {
                     FMODUnity.RuntimeManager.PlayOneShot("event:/Combat/Impact_Light", other.transform.position);
-                    StartCoroutine(HitstopRoutine(0.05f));
+                    StartCoroutine(HitstopRoutine(LightHitstop));
                 }
 
                 if (MetricsTracker.Instance != null)

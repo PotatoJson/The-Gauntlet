@@ -29,6 +29,7 @@ public class PlayerMovement : MonoBehaviour
     [System.NonSerialized] public bool Casting;
     private const float AimSpeedScale = 0.7f;
     private const float GuardSpeedScale = 0.5f;
+    private const float AttackBrake = 12f; // how quickly a walk runs down into a punch
     
     [Header("Roll Settings")]
     public AnimationCurve rollSpeedCurve = AnimationCurve.EaseInOut(0f, 1f, 1f, 0f);
@@ -299,7 +300,8 @@ public class PlayerMovement : MonoBehaviour
             else
             {
                 
-                _smoothSpeed = 0f; 
+                // A punch out of a walk glides to its stop rather than braking dead (at a walk's pace at most).
+                _smoothSpeed = Mathf.Lerp(Mathf.Min(_smoothSpeed, walkSpeed), 0f, AttackBrake * PlayerClock.deltaTime);
                 //quick lerp for normal attacks so they look like they are lunging into the attacks
                 _stateManager.CurrentLungeSpeed = Mathf.Lerp(_stateManager.CurrentLungeSpeed, 0f, 15f * PlayerClock.deltaTime);
             }

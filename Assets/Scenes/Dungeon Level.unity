@@ -21571,7 +21571,7 @@ GameObject:
   m_Component:
   - component: {fileID: 215373401}
   m_Layer: 0
-  m_Name: E (3)
+  m_Name: GruntSpawn (was elite)
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -21590,7 +21590,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1408381254}
+  m_Father: {fileID: 1538237664}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &217073934
 PrefabInstance:
@@ -37171,7 +37171,7 @@ GameObject:
   m_Component:
   - component: {fileID: 477569636}
   m_Layer: 0
-  m_Name: E (4)
+  m_Name: GruntSpawn (was elite)
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -37186,11 +37186,11 @@ Transform:
   m_GameObject: {fileID: 477569635}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 5.62, y: -4.5, z: 52.09}
+  m_LocalPosition: {x: 5.6200004, y: -4.5, z: 52.09}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1408381254}
+  m_Father: {fileID: 1538237664}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &478473065 stripped
 Transform:
@@ -109578,8 +109578,6 @@ Transform:
   m_Children:
   - {fileID: 706862662}
   - {fileID: 1138420795}
-  - {fileID: 215373401}
-  - {fileID: 477569636}
   m_Father: {fileID: 1392738973}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1408873097
@@ -113201,6 +113199,7 @@ MonoBehaviour:
     spawnOnStart: 1
     chamberTriggers: []
     randomizeEncounter: 1
+    onlyPlacedTypes: 1
     gruntSpawnPoints: {fileID: 515475964}
     eliteSpawnPoints: {fileID: 0}
     peeperSpawnPoints: {fileID: 0}
@@ -113222,6 +113221,7 @@ MonoBehaviour:
     chamberTriggers:
     - {fileID: 769259452}
     randomizeEncounter: 1
+    onlyPlacedTypes: 1
     gruntSpawnPoints: {fileID: 592117252}
     eliteSpawnPoints: {fileID: 980485859}
     peeperSpawnPoints: {fileID: 0}
@@ -113244,6 +113244,7 @@ MonoBehaviour:
     chamberTriggers:
     - {fileID: 450977045}
     randomizeEncounter: 1
+    onlyPlacedTypes: 1
     gruntSpawnPoints: {fileID: 1538237664}
     eliteSpawnPoints: {fileID: 1408381254}
     peeperSpawnPoints: {fileID: 1852376761}
@@ -113268,6 +113269,7 @@ MonoBehaviour:
     chamberTriggers:
     - {fileID: 1543264040}
     randomizeEncounter: 0
+    onlyPlacedTypes: 0
     gruntSpawnPoints: {fileID: 0}
     eliteSpawnPoints: {fileID: 0}
     peeperSpawnPoints: {fileID: 38267965}
@@ -113290,6 +113292,7 @@ MonoBehaviour:
     chamberTriggers:
     - {fileID: 1139615548}
     randomizeEncounter: 1
+    onlyPlacedTypes: 0
     gruntSpawnPoints: {fileID: 326004620}
     eliteSpawnPoints: {fileID: 884372813}
     peeperSpawnPoints: {fileID: 2065566289}
@@ -113314,6 +113317,7 @@ MonoBehaviour:
     chamberTriggers:
     - {fileID: 1757975064}
     randomizeEncounter: 1
+    onlyPlacedTypes: 0
     gruntSpawnPoints: {fileID: 145961332}
     eliteSpawnPoints: {fileID: 283570995}
     peeperSpawnPoints: {fileID: 693946233}
@@ -113336,6 +113340,7 @@ MonoBehaviour:
     chamberTriggers:
     - {fileID: 866032532}
     randomizeEncounter: 1
+    onlyPlacedTypes: 0
     gruntSpawnPoints: {fileID: 0}
     eliteSpawnPoints: {fileID: 0}
     peeperSpawnPoints: {fileID: 0}
@@ -113361,6 +113366,7 @@ MonoBehaviour:
     chamberTriggers:
     - {fileID: 893658005}
     randomizeEncounter: 1
+    onlyPlacedTypes: 0
     gruntSpawnPoints: {fileID: 2029347625}
     eliteSpawnPoints: {fileID: 298535617}
     peeperSpawnPoints: {fileID: 807011881}
@@ -113380,10 +113386,11 @@ MonoBehaviour:
     activeEnemies: []
   enemyHealthMultiplier: 1
   enemyDamageMultiplier: 1
+  potionsPerClear: 1
   encounterBudgetVariance: 0.15
   enemiesPerWave: 7
   maxWaves: 3
-  nextWaveAt: 1
+  nextWaveAfterKilled: 0.67
 --- !u!4 &1472451529
 Transform:
   m_ObjectHideFlags: 0
@@ -122490,6 +122497,8 @@ Transform:
   - {fileID: 630581084}
   - {fileID: 825915003}
   - {fileID: 257987929}
+  - {fileID: 477569636}
+  - {fileID: 215373401}
   m_Father: {fileID: 1392738973}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &1538557417 stripped

@@ -43,6 +43,7 @@ public class BurnStatus : BaseStatusEffect
             BaseEnemy.IsDotTick = true; // hurts, but doesn't flinch them out of what they're doing
             try { target.TakeDamage(_dps * Stacks); }
             finally { BaseEnemy.IsDotTick = false; }
+            if (!target.IsDead()) HitFlash.For(target).Flash(0.05f); // seen to hurt, without the pause of a hit
             _tickTimer -= 1f;
         }
     }

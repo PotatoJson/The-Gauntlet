@@ -61,7 +61,7 @@ public class ReactionMeter : MonoBehaviour
     }
 
     /// <summary>Where an enemy's status icons go, and how much bigger to draw them so they're much the same size on the screen
-    /// near or far: over its head and its health bar, or under the top of the screen where the head's above that. Its
+    /// near or far: over its head and its health bar, wherever on the screen (or off it) that is. Its
     /// counter goes on top of them.</summary>
     public static Vector3 Over(BaseEnemy enemy, float top, out float scale)
     {
@@ -90,10 +90,7 @@ public class ReactionMeter : MonoBehaviour
             at = view.ViewportToWorldPoint(seen);
         }
         at += view.transform.up * (Mathf.Max(0f, scale * IconScale - 1f) * 0.45f); // clear of the health bar, which doesn't grow
-        seen = view.WorldToViewportPoint(at);
-        if (seen.y <= 0.77f) return at;
-        seen.y = 0.77f;
-        return view.ViewportToWorldPoint(seen);
+        return at; // always over the enemy itself, even where that's off the top of the screen: never held to a line across it
     }
 
     /// <summary>The icons', of that.</summary>

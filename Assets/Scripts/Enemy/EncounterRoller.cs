@@ -151,6 +151,8 @@ public static class EncounterRoller
             Transform[] containers = Containers(room);
             for (int i = 0; i < kinds.Length; i++) kinds[i].InLevel |= Count(containers[i]) > 0;
         }
+        // An opening room: only what was placed in it.
+        if (chamber.onlyPlacedTypes) for (int i = 0; i < kinds.Length; i++) kinds[i].InLevel = kinds[i].Placed > 0;
         return kinds;
     }
 

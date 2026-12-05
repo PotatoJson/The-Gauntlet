@@ -172,7 +172,7 @@ public static class AttackPassiveEffects
             try { next.TakeDamage(Mathf.Max(1f, damage)); }
             finally { HitFeel.InMelee = false; }
 
-            if (!next.IsDead()) HitFlash.For(next).Flash(0.07f);
+            HitFeel.EnemyHit(next, next.IsDead() ? HitStrength.Kill : HitStrength.Light); // each one it leaps to feels it (a kill too)
 
             from = next;
         }

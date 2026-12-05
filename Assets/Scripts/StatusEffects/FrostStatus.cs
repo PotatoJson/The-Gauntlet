@@ -60,6 +60,7 @@ public class FrostStatus : BaseStatusEffect
         target.ResetSpeedMultiplier();
         target.FreezeForHitstop();
         HitFlash.For(target).SetFrozen(true);
+        HitFeel.Rumble(0.3f, 0.7f, 0.12f); // frozen solid: felt
     }
 
     private void Thaw(BaseEnemy target)
