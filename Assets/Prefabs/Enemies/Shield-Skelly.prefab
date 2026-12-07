@@ -510,10 +510,28 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 16842e6d5308c344b806f01ff89a6a18, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1944831889139603445}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 16842e6d5308c344b806f01ff89a6a18, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8237008586618382747}
   m_SourcePrefab: {fileID: 100100000, guid: 16842e6d5308c344b806f01ff89a6a18, type: 3}
 --- !u!4 &1998110725689398646 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6320651982895026887, guid: 16842e6d5308c344b806f01ff89a6a18, type: 3}
+  m_PrefabInstance: {fileID: 5480247853681919921}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2738283960298106505 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -1581442263614412488, guid: 16842e6d5308c344b806f01ff89a6a18, type: 3}
+  m_PrefabInstance: {fileID: 5480247853681919921}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &3801027050801727726 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -526299288364462241, guid: 16842e6d5308c344b806f01ff89a6a18, type: 3}
+  m_PrefabInstance: {fileID: 5480247853681919921}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &4189338391196613739 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8515820298059185114, guid: 16842e6d5308c344b806f01ff89a6a18, type: 3}
   m_PrefabInstance: {fileID: 5480247853681919921}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &4669293498930035424 stripped
@@ -604,10 +622,18 @@ MonoBehaviour:
   player: {fileID: 0}
   animator: {fileID: 0}
   weight: 1
-  hitVfxPrefab: {fileID: 0}
+  hitVfxPrefab: {fileID: 7148763276002874165, guid: 1c979ad6c32a2234aae5f118142e724f, type: 3}
   circleSpeedFraction: 0.65
   alertRadius: 14
   searchLookSeconds: 3
+  limbHitboxes: 1
+  limbStrikeSeconds: 0.18
+  limbRadius: 0.5
+  evadeChance: 0.2
+  evadeDistance: 2.6
+  evadeSeconds: 0.3
+  evadeCooldown: 5
+  hitKnockback: {x: 0.3, y: 0.9}
   shieldBashDamage: 20
   shieldBashInterval: 5
   shieldBashIntervalVariance: 1
@@ -660,9 +686,65 @@ MonoBehaviour:
   dissolveDuration: 2
   dissolveDelay: 0.5
   destroyOnComplete: 1
+--- !u!114 &8237008586618382747
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4669293498930035424}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad2633c926a60f64aa4dd8d67cb027ce, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyHurtZones
+  Zones:
+  - Where: 1
+    Bone: {fileID: 7963519094430873474}
+    Radius: 0.32
+  - Where: 0
+    Bone: {fileID: 4189338391196613739}
+    Radius: 0.5
+  - Where: 0
+    Bone: {fileID: 2738283960298106505}
+    Radius: 0.42
+  - Where: 2
+    Bone: {fileID: 9081486347239236844}
+    Radius: 0.3
+  - Where: 2
+    Bone: {fileID: 3801027050801727726}
+    Radius: 0.3
+  - Where: 2
+    Bone: {fileID: 8298070141408422046}
+    Radius: 0.25
+  - Where: 2
+    Bone: {fileID: 7605572470324459870}
+    Radius: 0.25
+  HeadDamage: 1.3
+  LegDamage: 0.85
 --- !u!4 &5442451845957263450 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 16842e6d5308c344b806f01ff89a6a18, type: 3}
+  m_PrefabInstance: {fileID: 5480247853681919921}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &7605572470324459870 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -6520741949821731089, guid: 16842e6d5308c344b806f01ff89a6a18, type: 3}
+  m_PrefabInstance: {fileID: 5480247853681919921}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &7963519094430873474 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -6734612007005622221, guid: 16842e6d5308c344b806f01ff89a6a18, type: 3}
+  m_PrefabInstance: {fileID: 5480247853681919921}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &8298070141408422046 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4550160333748203311, guid: 16842e6d5308c344b806f01ff89a6a18, type: 3}
+  m_PrefabInstance: {fileID: 5480247853681919921}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &9081486347239236844 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -5617629392838597795, guid: 16842e6d5308c344b806f01ff89a6a18, type: 3}
   m_PrefabInstance: {fileID: 5480247853681919921}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &7905226001454626307
@@ -784,7 +866,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ShieldHealth
   maxHealth: 50
   ownerEnemy: {fileID: 3515908227818851699}
-  shieldHitVfxPrefab: {fileID: 0}
+  shieldHitVfxPrefab: {fileID: 395745257780122970, guid: 85ccc6537597ffe4a87c3d87f061cba5, type: 3}
 --- !u!4 &7656040576887755240 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: bdb0b41cdcb939c4c9b8764fb5e79afa, type: 3}

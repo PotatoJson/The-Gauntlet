@@ -29,6 +29,7 @@ public partial class InkShadow : BaseEnemy
 {
     // Bosses fight on their own terms: no attack tokens, and no one else's alarm wakes them.
     protected override bool UsesAttackTokens => false;
+    protected override bool OwnFx => false; // its effects are its own
     protected override bool CanBeAlerted => false;
     protected override string AttackEvent => "event:/Boss/Boss_Attack";
     protected override string DeathEvent => "event:/Boss/Boss_Death";

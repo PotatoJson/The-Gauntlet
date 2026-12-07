@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 /// Nothing needs placing in a scene: the first enemy creates the director. Drop a CombatDirector in a scene
 /// yourself to tune it there instead.
 /// </summary>
-public class CombatDirector : MonoBehaviour
+public partial class CombatDirector : MonoBehaviour
 {
     private static CombatDirector _instance;
 
@@ -102,6 +102,7 @@ public class CombatDirector : MonoBehaviour
         holdWithoutAttack = Mathf.Min(holdWithoutAttack, 2.5f);
         holdAfterAttack = Mathf.Min(holdAfterAttack, 1.2f);
         attackStagger *= 0.6f;
+        packEverySeconds *= 0.7f;
     }
 
     private void OnDestroy()
@@ -226,6 +227,7 @@ public class CombatDirector : MonoBehaviour
         Prune();
         ManageTokens();
         SpreadWaitingEnemies(0.15f);
+        TickPack();
     }
 
     private void TickLimit(float dt)
@@ -284,7 +286,30 @@ public class CombatDirector : MonoBehaviour
                       && _playerStamina.CurrentStamina / _playerStamina.MaxStamina <= lowStaminaFraction;
 
         _playerPunishable = healing || chargingHeavy || winded;
+
+        // A heavy being drawn back: whoever it's aimed at may step off its line, as soon as it's free to (each decides for
+        // itself, once: its own cooldown sees to that).
+        if (chargingHeavy)
+            foreach (var pair in _members)
+            {
+                BaseEnemy enemy = pair.Key;
+                if (enemy == null || DistanceToPlayer(enemy) > evadeRange) continue;
+                Vector3 to = Vector3.ProjectOnPlane(enemy.transform.position - _player.position, Vector3.up).normalized;
+                if (Vector3.Dot(_player.forward, to) > 0.3f) enemy.TryEvade(_player.position, _player.forward);
+            }
+        // ...and once it's been thrown, he's open for a moment whether it landed or not: the pack leans in.
+        if (!chargingHeavy && _wasChargingHeavy) _heavyThrownAt = Time.time;
+        if (Time.time - _heavyThrownAt > heavyRecovery.x && Time.time - _heavyThrownAt < heavyRecovery.y) _playerPunishable = true;
+        _wasChargingHeavy = chargingHeavy;
     }
+
+    [Header("Reacting to a heavy")]
+    [Tooltip("Enemies in front of the player and within this of them may step aside as a heavy is charged.")]
+    [SerializeField] private float evadeRange = 4.5f;
+    [Tooltip("After a charged heavy is thrown, the player counts as open from the first to the second of these (seconds).")]
+    [SerializeField] private Vector2 heavyRecovery = new Vector2(0.3f, 1.3f);
+    private bool _wasChargingHeavy;
+    private float _heavyThrownAt = -10f;
 
     private void Prune()
     {

@@ -505,12 +505,38 @@ public partial class DemonBoss
     // Anything that cuts the charge off (the roar, death) drops whoever he's carrying and clears up.
     private void StopRush()
     {
+        // In his hands, or in the air from his throw: with the charge stopped there's nothing left running to land them.
+        bool midAir = _rush != null && _heldController != null && !_heldController.enabled;
         if (_rush != null) StopCoroutine(_rush);
         _rush = null;
         EndWake();
         ReleasePlayer();
+        if (midAir) SetDown();
         EndHeldView();
         _rushing = false;
+    }
+
+    // Dropped the way he had them: onto his floor, knocked down as any of his throws leaves them, which is also what
+    // takes them out of the pose they were held in. Clear of him, since he comes out of the roar swinging and they can't
+    // move until it's over, but no further than the floor's edge. Without this the roar's cutscene, which stills the
+    // player, left them hanging in the air, and one already thrown stayed there for good.
+    private const float SetDownClear = 7f;
+
+    private void SetDown()
+    {
+        if (player == null || playerHealth == null || playerHealth.IsDead) return;
+
+        Vector3 away = Flat(player.position - transform.position);
+        if (away.sqrMagnitude < 0.01f) away = Flat(transform.forward);
+        float far = Mathf.Min(Mathf.Max(away.magnitude, SetDownClear), Mathf.Max(0.5f, WardRing.EdgeDistance(transform.position, away) - 1.5f));
+        float feet = _heldController.height * 0.5f - _heldController.center.y;
+        _heldController.enabled = false;
+        player.position = EnemyFx.FloorUnder(transform.position + away.normalized * far + Vector3.up * 2f) + Vector3.up * feet;
+        _heldController.enabled = true;
+
+        if (playerManager != null) playerManager.SetPlayerState(PlayerState.Staggered); // the knockdown's own end gives it back
+        Animator held = player.GetComponentInChildren<Animator>();
+        if (held != null) held.SetTrigger("KnockbackHit");
     }
 
     // Phase 2: his roar, seen in a short cutscene. It blasts out across the floor, and every ward breaks.

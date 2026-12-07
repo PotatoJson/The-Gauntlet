@@ -26,6 +26,7 @@ public static class EncounterRoller
         public int Placed;     // spawn points of this type in the room
         public bool InLevel;   // used by any room in this level
         public float Pull;     // how much likelier than a grunt it is, for the same room
+        public bool Support;   // a priest or a summoner: one to a wave at most
     }
 
     /// <summary>Every spawn point in the chamber, whatever enemy type it was placed for.</summary>
@@ -63,30 +64,36 @@ public static class EncounterRoller
         }
         if (maxCost == 0) return waves;
 
+        // Big rooms come in waves of roughly equal size, never more than maxWaves of them.
+        int waveCount = points.Count > enemiesPerWave + 2
+            ? Mathf.Min(maxWaves, Mathf.CeilToInt(points.Count / (float)enemiesPerWave))
+            : 1;
+
+        // A wave gets one support enemy (a priest or a summoner) at most: two priests mend each other, and a priest
+        // behind a summoner is a fight nobody enjoys. So the room gets no more of them than it has waves.
         var picked = new List<GameObject>();
+        var supports = new List<GameObject>();
         for (int left = points.Count; left > 0; left--)
         {
             // Whatever this one costs, the ones after it must still be able to land on the budget.
             float most = budget - (left - 1) * minCost;
             float least = budget - (left - 1) * maxCost;
-            int choice = Pick(kinds, least, most);
-            picked.Add(kinds[choice].Prefab);
+            int choice = Pick(kinds, least, most, supports.Count < waveCount);
+            if (choice < 0) choice = Pick(kinds, least, most, true); // a room built of nothing else
+            (kinds[choice].Support ? supports : picked).Add(kinds[choice].Prefab);
             budget -= kinds[choice].Cost;
         }
 
         Shuffle(points);
         Shuffle(picked);
+        picked.InsertRange(0, supports); // dealt out first below, so each lands in a wave of its own
 
-        // Big rooms come in waves of roughly equal size, never more than maxWaves of them.
-        int waveCount = picked.Count > enemiesPerWave + 2
-            ? Mathf.Min(maxWaves, Mathf.CeilToInt(picked.Count / (float)enemiesPerWave))
-            : 1;
         for (int w = 0; w < waveCount; w++) waves.Add(new List<Spawn>());
-
+        int first = Random.Range(0, waveCount);
         for (int i = 0; i < picked.Count; i++)
         {
             Transform point = points[i];
-            waves[i * waveCount / picked.Count].Add(new Spawn { Prefab = picked[i], Position = OnNavMesh(point.position), Rotation = point.rotation });
+            waves[(first + i) % waveCount].Add(new Spawn { Prefab = picked[i], Position = OnNavMesh(point.position), Rotation = point.rotation });
         }
         return waves;
     }
@@ -97,17 +104,18 @@ public static class EncounterRoller
 
     // A type costing between least and most, weighted by how many of it the room was built with, plus one for any
     // type this level uses at all. If none fits (the budget was rolled low), the one whose cost comes closest.
-    private static int Pick(Kind[] kinds, float least, float most)
+    // Without support, the priest and the summoner are left out; -1 if that leaves nothing.
+    private static int Pick(Kind[] kinds, float least, float most, bool support)
     {
         float total = 0f;
-        foreach (Kind kind in kinds) total += Weight(kind, least, most);
+        foreach (Kind kind in kinds) total += Weight(kind, least, most, support);
 
         if (total > 0f)
         {
             float roll = Random.value * total;
             for (int i = 0; i < kinds.Length; i++)
             {
-                roll -= Weight(kinds[i], least, most);
+                roll -= Weight(kinds[i], least, most, support);
                 if (roll < 0f) return i;
             }
         }
@@ -116,16 +124,16 @@ public static class EncounterRoller
         float gap = float.MaxValue;
         for (int i = 0; i < kinds.Length; i++)
         {
-            if (kinds[i].Prefab == null || !kinds[i].InLevel) continue;
+            if (kinds[i].Prefab == null || !kinds[i].InLevel || (kinds[i].Support && !support)) continue;
             float miss = Mathf.Max(least - kinds[i].Cost, kinds[i].Cost - most, 0f);
             if (miss < gap) { gap = miss; closest = i; }
         }
         return closest;
     }
 
-    private static float Weight(Kind kind, float least, float most)
+    private static float Weight(Kind kind, float least, float most, bool support)
     {
-        if (kind.Prefab == null || !kind.InLevel || kind.Cost < least || kind.Cost > most) return 0f;
+        if (kind.Prefab == null || !kind.InLevel || (kind.Support && !support) || kind.Cost < least || kind.Cost > most) return 0f;
         return (kind.Placed + 1f) * kind.Pull;
     }
 
@@ -144,19 +152,23 @@ public static class EncounterRoller
             new Kind { Prefab = spawner.shieldPrefab, Cost = 2, Pull = CommonPull, InLevel = true, Placed = Count(chamber.shieldSpawnPoints) },
             new Kind { Prefab = spawner.spinningPrefab, Cost = 2, Pull = CommonPull, InLevel = true, Placed = Count(chamber.spinningSpawnPoints) },
             new Kind { Prefab = spawner.biterPrefab, Cost = 1, Pull = CommonPull, InLevel = true, Placed = Count(chamber.biterSpawnPoints) },
+            // These three have no spawn points: a level has them by having their prefab set on its spawner.
+            new Kind { Prefab = spawner.priestPrefab, Cost = 2, Pull = 1f, InLevel = true, Support = true },
+            new Kind { Prefab = spawner.summonerPrefab, Cost = 2, Pull = 1f, InLevel = true, Support = true },
+            new Kind { Prefab = spawner.archerPrefab, Cost = 2, Pull = 1f, InLevel = true },
         };
 
         foreach (ChamberData room in spawner.chambers)
         {
             Transform[] containers = Containers(room);
-            for (int i = 0; i < kinds.Length; i++) kinds[i].InLevel |= Count(containers[i]) > 0;
+            for (int i = 0; i < containers.Length; i++) kinds[i].InLevel |= Count(containers[i]) > 0;
         }
         // An opening room: only what was placed in it.
         if (chamber.onlyPlacedTypes) for (int i = 0; i < kinds.Length; i++) kinds[i].InLevel = kinds[i].Placed > 0;
         return kinds;
     }
 
-    // In the same order as the kinds above.
+    // In the same order as the first kinds above.
     private static Transform[] Containers(ChamberData c) => new[]
     {
         c.gruntSpawnPoints, c.eliteSpawnPoints, c.peeperSpawnPoints, c.casterSpawnPoints,

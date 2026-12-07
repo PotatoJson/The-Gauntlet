@@ -146,7 +146,7 @@ public class PlayerGuard : MonoBehaviour
             KeyHints.Hide();
             return;
         }
-        if (Time.timeScale == 0f || (GameplayInputGate.Instance != null && GameplayInputGate.Instance.IsSuspended)) return;
+        if (!KeyHints.Enabled || Time.timeScale == 0f || (GameplayInputGate.Instance != null && GameplayInputGate.Instance.IsSuspended)) return;
         TeachStyle(GauntletStyle.Guard, 25f, ("Roll", "Meta_Guard_Block"), ("Roll", "Meta_Guard_Parry"));
         TeachStyle(GauntletStyle.Swift, 15f, ("LightAttack", SwiftHand(_stats.SecondaryGauntlet) ? "Meta_Swift_Jab" : "Meta_Swift_PunchL"),
             ("HeavyAttack", SwiftHand(_stats.PrimaryGauntlet) ? "Meta_Swift_Cross" : "Meta_Swift_PunchR"), ("Roll", "Meta_Swift_Step"));

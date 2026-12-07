@@ -5,6 +5,8 @@ using System.Collections.Generic;
 
 public class CasterEnemy : BaseEnemy
 {
+    protected override string HurtEvent => "event:/Foes/Caster_Hurt";
+
     // Ranged enemies keep their own spacing; they don't queue for the melee attack tokens.
     protected override bool UsesAttackTokens => false;
 
@@ -338,7 +340,7 @@ public class CasterEnemy : BaseEnemy
         if (player == null) return;
 
         // Fireballs fall inside the planted zone; without the zone effect they fall around the player as before.
-        FMODUnity.RuntimeManager.PlayOneShot("event:/Enemies/Caster_Cast", transform.position);
+        FMODUnity.RuntimeManager.PlayOneShot("event:/Foes/Caster_Spell", transform.position);
         Vector3 center = _aoeZone != null ? _zoneCenter : player.position;
 
         for (int i = 0; i < fireballsPerTick; i++)

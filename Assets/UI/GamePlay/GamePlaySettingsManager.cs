@@ -17,6 +17,9 @@ public class GameplaySettingsManager : MonoBehaviour
     [Header("Motion")]
     [SerializeField] private Toggle reduceMotionToggle;
 
+    [Header("Tutorial hints (KeyHints.Enabled)")]
+    [SerializeField] private Toggle tutorialHintsToggle;
+
     [Header("Sizes: small, medium, large (UiSize)")]
     [SerializeField] private Slider statusSizeSlider;       // what's over enemies' heads
     [SerializeField] private TextMeshProUGUI statusSizeText;
@@ -32,6 +35,12 @@ public class GameplaySettingsManager : MonoBehaviour
         {
             reduceMotionToggle.SetIsOnWithoutNotify(GauntletScreenFx.ReduceMotion);
             reduceMotionToggle.onValueChanged.AddListener(on => PlayerPrefs.SetInt("ReduceMotion", on ? 1 : 0));
+        }
+
+        if (tutorialHintsToggle != null)
+        {
+            tutorialHintsToggle.SetIsOnWithoutNotify(KeyHints.Enabled);
+            tutorialHintsToggle.onValueChanged.AddListener(on => PlayerPrefs.SetInt("TutorialHints", on ? 1 : 0));
         }
 
         SizeRow(statusSizeSlider, statusSizeText, UiSize.Kind.Status);

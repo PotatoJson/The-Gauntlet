@@ -1,14 +1,18 @@
 using DG.Tweening;
 using UnityEngine;
+using UnityEngine.AI;
 
 public class EyeEnemy : BaseEnemy
 {
     // Ranged enemies keep their own spacing; they don't queue for the melee attack tokens.
     protected override bool UsesAttackTokens => false;
+    protected override string HurtEvent => "event:/Foes/Eye_Hurt";
 
 
     [Header("Eye Enemy Settings")]
     [SerializeField] private float preferredDistance = 10f;
+    [Tooltip("Nearer than this, it backs off to its preferred distance before shooting again.")]
+    [SerializeField] private float retreatDistance = 5f;
     [SerializeField] private float fireballCooldown = 5f;
     [SerializeField] private float rangedAttackDuration = 0.6f;
     [Tooltip("How long the fireball visibly builds up before it is shot. Hitting the eye in this time cancels the shot.")]
@@ -25,6 +29,7 @@ public class EyeEnemy : BaseEnemy
     [SerializeField] private Transform fireballSpawnPoint;
 
     private float fireballTimer = 0f;
+    private bool _retreating;
     private float aiDecisionTimer;
     private float aiDecisionInterval = 0.4f;
     private Coroutine recoilRoutine;
@@ -111,8 +116,14 @@ public class EyeEnemy : BaseEnemy
             ChasePlayer();
             FacePlayer();
         }
+        else if ((distance < retreatDistance || (_retreating && distance < preferredDistance - 1f)) && Retreat(distance))
+        {
+            _retreating = true; // all the way back to where it likes to shoot from, not just out of reach; it can't shoot while it does
+            FacePlayer();
+        }
         else
         {
+            _retreating = false;
             // Within preferred range
             if (navAgent != null)
             {
@@ -126,6 +137,21 @@ public class EyeEnemy : BaseEnemy
                 ShootFireball();
             }
         }
+    }
+
+    // Crowded: away from the player, as far as it likes to stand, if there's floor that way. False if it's cornered
+    // (then it stands and shoots).
+    private bool Retreat(float distance)
+    {
+        if (navAgent == null || !navAgent.isOnNavMesh || player == null) return false;
+        Vector3 away = Vector3.ProjectOnPlane(transform.position - player.position, Vector3.up).normalized;
+        Vector3 to = transform.position + away * (preferredDistance - distance);
+        if (NavMesh.Raycast(transform.position, to, out NavMeshHit edge, NavMesh.AllAreas)) to = edge.position;
+        if (Vector3.Distance(to, transform.position) < 1.5f) return false;
+        navAgent.isStopped = false;
+        navAgent.speed = chaseSpeed;
+        navAgent.SetDestination(to);
+        return true;
     }
 
     private void MaintainDistance()
@@ -222,6 +248,7 @@ public class EyeEnemy : BaseEnemy
     {
         if (hasFiredThisAttack) return;
         hasFiredThisAttack = true;
+        FoeFx.Play("Foe_Muzzle", FireballChargePoint, transform.rotation);
         float shotDamage = scriptedShotDamage;
         scriptedShotDamage = 0f;
 
@@ -240,7 +267,7 @@ public class EyeEnemy : BaseEnemy
 
             Quaternion rotationToPlayer = Quaternion.LookRotation(directionToPlayer);
 
-            FMODUnity.RuntimeManager.PlayOneShot("event:/Enemies/Eye_Zap", firePoint);
+            FMODUnity.RuntimeManager.PlayOneShot("event:/Foes/Eye_Shot", firePoint);
             GameObject fireballObject = Instantiate(fireballPrefab, firePoint, rotationToPlayer);
 
             EnemyProjectile projectile = fireballObject.GetComponent<EnemyProjectile>();

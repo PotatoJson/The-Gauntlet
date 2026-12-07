@@ -93,6 +93,11 @@ public class EnemySpawner : MonoBehaviour
     public GameObject spinningPrefab;
     public GameObject biterPrefab;
 
+    [Tooltip("Left empty, this level never rolls one. Set, any rolled room in the level may: they need no spawn points of their own.")]
+    public GameObject priestPrefab;
+    public GameObject summonerPrefab;
+    public GameObject archerPrefab;
+
     [Tooltip("Pool of boss prefabs available to place in chambers. In each chamber's Boss Spawns list, drag whichever of these prefabs you want at each spawn point.")]
     public List<GameObject> bossPrefabs = new List<GameObject>();
 
@@ -123,6 +128,7 @@ public class EnemySpawner : MonoBehaviour
     private GameObject SpawnEnemy(GameObject prefab, Vector3 position, Quaternion rotation)
     {
         GameObject enemy = Instantiate(prefab, position, rotation);
+        if (!bossPrefabs.Contains(prefab)) FoeFx.Play("Foe_Spawn", position); // the floor flares where each one comes up
         if (enemy.TryGetComponent(out BaseEnemy stats)) stats.ScaleForLevel(enemyHealthMultiplier, enemyDamageMultiplier);
         return enemy;
     }

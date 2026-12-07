@@ -26,7 +26,8 @@ public partial class PlayerCombat
     private const float HookStun = 0.8f;
     private const float HookFreeze = 2.2f;                               // Ice
     private const float HookWindScale = 0.6f, HookWindStun = 0.7f;       // Wind: quicker and cheaper, a shorter stun
-    private const float HookEarthCost = 1.5f, HookEarthDamage = 1f;      // Earth: dearer, and it hurts
+    private const float HookDamage = 0.5f;                               // of the hand's damage, on any catch (12 or so at the start)
+    private const float HookEarthCost = 1.5f, HookEarthDamage = 1f;      // Earth: dearer, and it hurts twice as much
     private const float HookLightningSpeed = 1.6f, HookArcRadius = 6f;   // Lightning: faster, and on to one more
 
     private const float HookHoldSeconds = 0.3f;                          // held this long, it's aimed; let go sooner, a short throw
@@ -268,6 +269,11 @@ public partial class PlayerCombat
         float hand = _statsManager.DamageOf(right);
         var passive = new AttackPassive { Active = true, Element = element, Tier = 1 };
         float stun = HookStun;
+        if (element != ElementType.Earth) // Earth's own blow is below
+        {
+            enemy.TakeDamage(hand * HookDamage);
+            if (enemy.IsDead()) return;
+        }
         switch (element)
         {
             case ElementType.Fire: // it burns, and isn't stunned

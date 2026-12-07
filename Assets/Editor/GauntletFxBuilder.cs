@@ -91,6 +91,17 @@ public static class GauntletFxBuilder
             if (inside < 0.22f) return 0.3f;                            // its edge
             return y - x > 0.1f ? 1f : 0.6f;                            // lit from the top left
         }, 20, true);
+        Tex("gx_slab", 16, 32, (x, y) =>
+        {
+            // A standing slab of stone: narrower towards the top, its top right corner broken off, cracked across
+            float t = (y + 1f) * 0.5f;                                  // 0 at its foot, 1 at its top
+            float half = 0.88f - 0.26f * t;
+            float top = 0.96f - Mathf.Max(0f, x + 0.25f) * 0.34f;
+            if (Mathf.Abs(x) > half || t > top) return 0f;
+            if (Mathf.Abs(x) > half - 0.22f || t > top - 0.07f || t < 0.05f) return 0.3f; // its edge
+            if (t > 0.28f && t < 0.72f && Mathf.Abs(x - (0.5f - t) * 0.9f) < 0.1f) return 0.3f; // the crack
+            return x < 0.05f ? 1f : 0.62f;                              // a lit face and a shaded one
+        }, 20, true);
         Tex("gx_streak", 32, 8, (x, y) => (1f - Mathf.Abs(y) * 1.5f) * (1f - Mathf.Abs(x)) * 2f, 3);
     }
 
@@ -312,6 +323,37 @@ public static class GauntletFxBuilder
         if (seconds > 0f) go.AddComponent<FxLightFade>().Seconds = seconds;
     }
 
+    /// <summary>The Siege gauntlet's Earth shield and its breaking, on their own (Build Siege makes them too).</summary>
+    [MenuItem("Tools/Gauntlet FX/Build Earth Shield")]
+    public static void BuildEarthShield()
+    {
+        Textures();
+        EarthShield();
+        AssetDatabase.SaveAssets();
+    }
+
+    // A wall of stone slabs round him: each rises out of the floor, goes a little way round and sinks back as the next
+    // comes up, so the wall is always closing somewhere. Pebbles climb it, the floor is ringed, and the whole of it
+    // glows faintly from inside. Broken, the slabs are thrown outwards and fall.
+    private static void EarthShield()
+    {
+        Begin("Siege_Earth_Shield", true, 2f);
+        Add("Slabs", "gx_slab", false, EarthLit, Earth, 2.4f, 2.4f, 1f, 1f, 3.8f).Circle(1.15f, true).Standing(0.84f, 1.3f, 1.7f).Move(0f, 0f, 0f, 0.8f).Grow(0.12f, 1f, 0.16f);
+        Add("Pebbles", "gx_rock", false, Earth, EarthDark, 1.2f, 1.8f, 0.12f, 0.22f, 6f, 0.15f).Circle(1.1f, true).Move(0.5f, 1.1f, 0f, 1.6f).Spin();
+        Add("Dust", "gx_puff", false, Earth, EarthDark, 0.8f, 1.2f, 0.4f, 0.7f, 5f, 0.1f, 0f, 0.3f).Circle(1.05f, true).Move(0.1f, 0.3f, 0.2f).Spin();
+        Add("Ward", "gx_ring", true, EarthLit, Earth, 1f, 1f, 2.7f, 2.7f, 2f, 0f, 0f, 0.55f).Flat().Grow(0.92f, 1.06f);
+        Add("Shell", "gx_glow", true, EarthLit, Earth, 1.2f, 1.2f, 2.9f, 3.2f, 1.7f, 1f, 0f, 0.14f);
+        End("Siege");
+
+        Begin("Siege_Earth_Shield_Break", false, 0.9f);
+        Add("Slabs", "gx_slab", false, EarthLit, Earth, 0.55f, 0.8f, 1f, 1f, -8f).Circle(1.05f, true).Standing(0.5f, 0.8f, 1.3f).Move(1.5f, 3.5f, 5.5f, 0f, 2.4f).Grow(1f, 0.5f);
+        Add("Stones", "gx_rock", false, Earth, EarthDark, 0.4f, 0.7f, 0.2f, 0.42f, -22f, 0.6f).Circle(0.95f, true).Move(0.5f, 3.5f, 6.5f, 0f, 1.6f).Spin();
+        Add("Dust", "gx_puff", false, Earth, EarthDark, 0.5f, 0.8f, 1f, 1.7f, -8f, 0.3f, 0f, 0.4f).Circle(0.8f, false).Move(0.2f, 0.7f, 1.6f).Spin();
+        Add("Crack", "gx_ring", true, EarthLit, Earth, 0.3f, 0.3f, 2.6f, 2.6f, -1f, 0f).Flat().Grow(0.45f, 1.5f);
+        Add("Flash", "gx_glow", true, EarthLit, Earth, 0.16f, 0.16f, 3.4f, 3.4f, -1f, 1f, 0f, 0.6f);
+        Glow(EarthLit, 6f, 5f, 0.4f);
+        End("Siege");
+    }
     // ------------------------------------------------------------------ Siege (drawn 4 m in radius)
     [MenuItem("Tools/Gauntlet FX/Build Siege")]
     public static void Siege()
@@ -390,16 +432,7 @@ public static class GauntletFxBuilder
         Glow(Bolt, 11f, 7f, 1.2f);
         End("Siege");
 
-        Begin("Siege_Earth_Shield", true, 2f);
-        Add("Stones", "gx_rock", false, Earth, EarthDark, 2f, 2f, 0.3f, 0.42f, 3f, 0.2f).Circle(0.95f, true).Move(-0.1f, 0.1f, 0f, 2.6f).Spin();
-        Add("Ward", "gx_ring", false, Earth, Earth, 1f, 1f, 2.2f, 2.2f, 2f, -0.85f, 0f, 0.6f).Flat();
-        End("Siege");
-
-        Begin("Siege_Earth_Shield_Break", false, 0.8f);
-        Add("Stones", "gx_rock", false, Earth, EarthDark, 0.4f, 0.6f, 0.25f, 0.45f, -18f, 0.2f).Circle(0.9f, true).Move(0.5f, 3f, 6f, 0f, 1.5f).Spin();
-        Add("Dust", "gx_puff", false, Earth, EarthDark, 0.5f, 0.7f, 1f, 1.6f, -6f, 0.2f, 0f, 0.4f).Circle(0.6f, false).Move(0.2f, 0.6f, 1.5f).Spin();
-        End("Siege");
-
+        EarthShield();
         AssetDatabase.SaveAssets();
         Debug.Log("Gauntlet FX: Siege built");
     }
@@ -694,5 +727,394 @@ public static class GauntletFxBuilder
         Object.DestroyImmediate(root);
         AssetDatabase.SaveAssets();
         Debug.Log("Gauntlet FX: cooldown ring built");
+    }
+
+    // ------------------------------------------------------------------ the regular enemies' own (Resources/EnemyFx/Foe_*)
+    private const string FoeFolder = "Assets/Resources/EnemyFx";
+    private static readonly Color Rage = new Color(1f, 0.22f, 0.12f), RagePale = new Color(1f, 0.75f, 0.6f);
+    private static readonly Color Hell = new Color(0.95f, 0.15f, 0.45f), HellPale = new Color(1f, 0.6f, 0.75f);
+    private static readonly Color Bone = new Color(0.92f, 0.88f, 0.78f), BoneDark = new Color(0.6f, 0.55f, 0.45f);
+    private static readonly Color Steel = new Color(0.8f, 0.82f, 0.85f), Spark = new Color(1f, 0.9f, 0.55f);
+    private static readonly Color Soot = new Color(0.16f, 0.1f, 0.12f), Dust = new Color(0.55f, 0.5f, 0.45f);
+
+    private static void EndFoe()
+    {
+        Directory.CreateDirectory(FoeFolder);
+        PrefabUtility.SaveAsPrefabAsset(_root, $"{FoeFolder}/{_root.name}.prefab");
+        Object.DestroyImmediate(_root);
+    }
+
+    // Lying flat like Flat(), but turned with the effect: a sweep in front of whoever swings it.
+    private static ParticleSystem FlatTurned(this ParticleSystem system)
+    {
+        system.Flat();
+        system.GetComponent<ParticleSystemRenderer>().alignment = ParticleSystemRenderSpace.Local;
+        return system;
+    }
+
+    [MenuItem("Tools/Gauntlet FX/Build Enemy FX")]
+    public static void BuildFoes()
+    {
+        Textures();
+        // A four-pointed glint, and the crescent of a swing (bulging forward).
+        Tex("gx_star", 32, 32, (x, y) => 1.15f - Mathf.Min(Mathf.Abs(x) + Mathf.Abs(y) * 5f, Mathf.Abs(y) + Mathf.Abs(x) * 5f), 3);
+        Tex("gx_arc", 64, 64, (x, y) =>
+        {
+            float r = Mathf.Sqrt(x * x + (y + 0.5f) * (y + 0.5f));        // round a point below its middle
+            float along = Mathf.Atan2(Mathf.Abs(x), y + 0.5f) / (Mathf.PI * 0.42f); // 0 at its front, 1 at its ends
+            if (y + 0.5f < 0f || along > 1f) return 0f;
+            return (1f - Mathf.Abs(r - 1.15f) / (0.3f * (1f - along * 0.8f))) * 1.5f;
+        }, 3);
+
+        // The tell: a glint as an attack begins.
+        Begin("Foe_Tell", false, 0.45f);
+        Add("Glint", "gx_star", true, RagePale, Rage, 0.28f, 0.28f, 1.1f, 1.1f, -1f, 0f, 0f, 1f).Grow(0.2f, 1f, 0.25f);
+        Add("Halo", "gx_ring", true, Rage, Rage, 0.3f, 0.3f, 0.9f, 0.9f, -1f, 0f, 0f, 0.5f).Grow(0.3f, 1f);
+        EndFoe();
+
+        // A blow's sweep in front of it.
+        Begin("Foe_Swing", false, 0.4f);
+        Add("Sweep", "gx_arc", true, RagePale, Rage, 0.2f, 0.2f, 2.6f, 2.6f, -1f, 0f, 0f, 0.9f).FlatTurned().Grow(0.7f, 1.1f);
+        Add("Edge", "gx_arc", true, Color.white, RagePale, 0.12f, 0.12f, 2.3f, 2.3f, -1f, 0f, 0f, 0.6f).FlatTurned().Grow(0.75f, 1.05f);
+        Add("Flecks", "gx_streak", true, RagePale, Rage, 0.15f, 0.25f, 0.06f, 0.12f, -10f).Cone(45f, 0.4f, 5f, 9f).Stretch(5f);
+        EndFoe();
+
+        // The elite's blade coming down.
+        Begin("Foe_Slam", false, 0.9f);
+        Add("Shock", "gx_ring", true, RagePale, Rage, 0.35f, 0.35f, 4f, 4f, -1f, 0.06f).Flat().Grow(0.15f, 1f);
+        Add("Flash", "gx_glow", true, RagePale, Rage, 0.14f, 0.14f, 2.6f, 2.6f, -1f, 0.2f, 0f, 0.7f);
+        Add("Rubble", "gx_rock", false, Dust, Soot, 0.5f, 0.8f, 0.12f, 0.3f, -16f, 0.1f).Circle(0.8f, false).Move(3f, 6f, 1.5f, 0f, 2.2f).Spin();
+        Add("Dust", "gx_puff", false, Dust, Soot, 0.6f, 0.9f, 0.8f, 1.3f, -8f, 0.2f, 0f, 0.3f).Circle(0.9f, false).Move(0.2f, 0.6f, 1f).Spin();
+        Glow(Rage, 6f, 5f, 0.35f);
+        EndFoe();
+
+        // Kicked up behind it for as long as it charges.
+        Begin("Foe_Charge", true, 0.5f);
+        Add("Dust", "gx_puff", false, Dust, Soot, 0.4f, 0.7f, 0.5f, 0.9f, 22f, 0.15f, 0f, 0.35f).Cone(25f, 0.3f, 0.5f, 2f, true).Spin().World();
+        Add("Lines", "gx_streak", true, RagePale, Rage, 0.15f, 0.25f, 0.06f, 0.1f, 40f, 1.1f, 0f, 0.6f).Cone(10f, 0.5f, 4f, 8f, true).Stretch(7f).World();
+        EndFoe();
+
+        // Stars round its head while it's out.
+        Begin("Foe_Stun", true, 1f);
+        Add("Stars", "gx_star", true, Spark, Color.white, 1f, 1f, 0.26f, 0.34f, 5f).Circle(0.45f, true).Move(0f, 0f, 0f, 5f);
+        Add("Dots", "gx_glow", true, Spark, Spark, 0.5f, 0.8f, 0.05f, 0.09f, 8f).Circle(0.45f, true).Move(0.1f, 0.3f, 0f, 5f);
+        EndFoe();
+
+        // Its end.
+        Begin("Foe_Death", false, 1f);
+        Add("Flash", "gx_glow", true, HellPale, Hell, 0.14f, 0.14f, 2.4f, 2.4f, -1f, 0f, 0f, 0.6f);
+        Add("Smoke", "gx_puff", false, Soot, new Color(0.3f, 0.08f, 0.14f), 0.6f, 1f, 0.9f, 1.6f, -10f, 0f, 0f, 0.6f).Sphere(0.4f, 0.5f, 2f).Spin();
+        Add("Cinders", "gx_glow", true, HellPale, Hell, 0.5f, 1f, 0.06f, 0.14f, -26f).Sphere(0.4f, 1f, 4f, -0.4f);
+        Add("Burst", "gx_streak", true, HellPale, Hell, 0.15f, 0.28f, 0.08f, 0.16f, -16f).Sphere(0.2f, 6f, 11f).Stretch(6f);
+        Glow(Hell, 5f, 4f, 0.4f);
+        EndFoe();
+
+        // The scuff of a sidestep (it points the way it went).
+        Begin("Foe_Evade", false, 0.6f);
+        Add("Dust", "gx_puff", false, Dust, Soot, 0.4f, 0.6f, 0.5f, 0.9f, -7f, 0.15f, 0f, 0.35f).Cone(30f, 0.3f, 0.5f, 2f, true).Spin();
+        Add("Lines", "gx_streak", true, Color.white, Dust, 0.15f, 0.25f, 0.05f, 0.1f, -10f, 0.9f, 0f, 0.5f).Cone(12f, 0.5f, 4f, 8f, true).Stretch(7f);
+        EndFoe();
+
+        // The floor flaring where one comes up.
+        Begin("Foe_Spawn", false, 1f);
+        Add("Seal", "gx_ring", true, Hell, HellPale, 0.5f, 0.5f, 2.6f, 2.6f, -1f, 0.06f).Flat().Grow(0.2f, 1f);
+        Add("Pillar", "gx_streak", true, HellPale, Hell, 0.3f, 0.5f, 0.08f, 0.16f, -24f, 0.1f).Circle(0.9f, false).Move(4f, 8f).Stretch(6f);
+        Add("Glow", "gx_glow", true, Hell, Hell, 0.4f, 0.4f, 3f, 3f, -1f, 0.1f, 0f, 0.5f).Flat();
+        Add("Cinders", "gx_glow", true, HellPale, Hell, 0.5f, 0.9f, 0.06f, 0.12f, -16f, 0.2f).Circle(0.9f, false).Move(1.5f, 3.5f);
+        Glow(Hell, 5f, 4f, 0.6f);
+        EndFoe();
+
+        // A blow on bone: chips and dust (the shield skeleton's own body).
+        Begin("Foe_BoneHit", false, 0.7f);
+        Add("Flash", "gx_star", true, Color.white, Bone, 0.1f, 0.1f, 1f, 1f, -1f, 0f, 0f, 0.8f);
+        Add("Chips", "gx_rock", false, Bone, BoneDark, 0.4f, 0.6f, 0.07f, 0.16f, -12f).Sphere(0.15f, 2f, 5f, 1.8f).Spin();
+        Add("Dust", "gx_puff", false, Bone, BoneDark, 0.35f, 0.5f, 0.4f, 0.7f, -4f, 0f, 0f, 0.3f).Sphere(0.15f, 0.3f, 1f).Spin();
+        EndFoe();
+
+        // A fist on a shield.
+        Begin("Foe_ShieldSpark", false, 0.5f);
+        Add("Flash", "gx_star", true, Color.white, Spark, 0.1f, 0.1f, 1.2f, 1.2f, -1f, 0f, 0f, 0.9f);
+        Add("Sparks", "gx_streak", true, Color.white, Spark, 0.15f, 0.3f, 0.05f, 0.1f, -18f).Sphere(0.1f, 5f, 11f, 1.2f).Stretch(5f);
+        Glow(Spark, 4f, 4f, 0.2f);
+        EndFoe();
+
+        // The shield giving way.
+        Begin("Foe_ShieldBreak", false, 1f);
+        Add("Flash", "gx_glow", true, Color.white, Spark, 0.14f, 0.14f, 2.2f, 2.2f, -1f, 0f, 0f, 0.8f);
+        Add("Pieces", "gx_shard", false, Steel, new Color(0.45f, 0.36f, 0.28f), 0.6f, 0.9f, 0.2f, 0.45f, -14f).Sphere(0.3f, 3f, 7f, 2f).Spin();
+        Add("Sparks", "gx_streak", true, Color.white, Spark, 0.15f, 0.3f, 0.06f, 0.12f, -20f).Sphere(0.2f, 5f, 10f, 1f).Stretch(5f);
+        Add("Dust", "gx_puff", false, Dust, Soot, 0.5f, 0.8f, 0.6f, 1.1f, -6f, 0f, 0f, 0.3f).Sphere(0.3f, 0.4f, 1.2f).Spin();
+        Glow(Spark, 5f, 5f, 0.3f);
+        EndFoe();
+
+        // A blow to the head.
+        Begin("Foe_HeadHit", false, 0.5f);
+        Add("Crack", "gx_star", true, Color.white, Spark, 0.14f, 0.14f, 1.8f, 1.8f, -1f, 0f, 0f, 1f).Grow(0.4f, 1f, 0.3f);
+        Add("Ring", "gx_ring", true, Spark, Color.white, 0.2f, 0.2f, 1.4f, 1.4f, -1f, 0f, 0f, 0.7f).Grow(0.2f, 1f);
+        Add("Stars", "gx_star", true, Spark, Color.white, 0.3f, 0.5f, 0.14f, 0.24f, -6f).Sphere(0.15f, 2f, 4f, 1f);
+        EndFoe();
+
+        // The eye letting its shot go.
+        Begin("Foe_Muzzle", false, 0.35f);
+        Add("Flash", "gx_star", true, FireHot, Fire, 0.1f, 0.1f, 1.6f, 1.6f, -1f, 0f, 0f, 0.9f);
+        Add("Spit", "gx_streak", true, FireHot, Fire, 0.12f, 0.22f, 0.07f, 0.14f, -14f).Cone(30f, 0.15f, 5f, 10f).Stretch(5f);
+        Glow(Fire, 5f, 5f, 0.2f);
+        EndFoe();
+
+        AssetDatabase.SaveAssets();
+        Debug.Log("Gauntlet FX: enemy effects built");
+    }
+
+    // ------------------------------------------------------------------ the moves two enemies make together (BaseEnemy.Pack)
+    private static readonly Color Sync = new Color(1f, 0.82f, 0.25f), SyncPale = new Color(1f, 0.97f, 0.75f);
+
+    // Stays at its full brightness to the end (a warning mustn't fade before what it warns of).
+    private static ParticleSystem Hold(this ParticleSystem system, float alpha)
+    {
+        var colour = system.colorOverLifetime;
+        var gradient = new Gradient();
+        gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(alpha, 0.08f), new GradientAlphaKey(alpha, 0.96f), new GradientAlphaKey(0f, 1f) });
+        colour.color = gradient;
+        return system;
+    }
+
+    // A line from one point to another, which BaseEnemy.Pack sets as it goes.
+    private static void Thread(string name, string tex, Color from, Color to, float width)
+    {
+        var root = new GameObject(name);
+        var line = root.AddComponent<LineRenderer>();
+        line.useWorldSpace = true;
+        line.positionCount = 2;
+        line.SetPositions(new[] { Vector3.zero, Vector3.forward });
+        line.widthMultiplier = width;
+        line.startColor = from;
+        line.endColor = to;
+        line.sharedMaterial = Mat(tex, true);
+        line.textureMode = LineTextureMode.Stretch;
+        line.alignment = LineAlignment.View;
+        line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        Directory.CreateDirectory(FoeFolder);
+        PrefabUtility.SaveAsPrefabAsset(root, $"{FoeFolder}/{name}.prefab");
+        Object.DestroyImmediate(root);
+    }
+
+    [MenuItem("Tools/Gauntlet FX/Build Enemy Pack FX")]
+    public static void BuildPack()
+    {
+        Textures();
+        // A lane: a bar soft at its edges, chevrons along it.
+        Tex("gx_lane", 32, 64, (x, y) =>
+        {
+            float edge = Mathf.Min((1f - Mathf.Abs(x)) * 3f, (1f - Mathf.Abs(y)) * 12f);
+            float chevron = Mathf.Repeat(y * 3f - Mathf.Abs(x) * 0.6f, 1f) < 0.4f ? 1f : 0.45f;
+            return Mathf.Clamp01(edge) * chevron;
+        }, 4);
+
+        // The call: over the heads of two about to move as one.
+        Begin("Foe_Sync", false, 0.8f);
+        Add("Glint", "gx_star", true, SyncPale, Sync, 0.5f, 0.5f, 1.5f, 1.5f, -1f, 0f, 0f, 1f).Grow(0.2f, 1f, 0.2f);
+        Add("Ring", "gx_ring", true, Sync, Sync, 0.45f, 0.45f, 1.4f, 1.4f, -1f, 0f, 0f, 0.7f).Grow(0.2f, 1f);
+        Add("Echo", "gx_ring", true, SyncPale, Sync, 0.45f, 0.45f, 1.4f, 1.4f, -1f, 0f, 0.18f, 0.6f).Grow(0.2f, 1f);
+        Glow(Sync, 4f, 4f, 0.5f);
+        EndFoe();
+
+        // Where something's about to come down: a ring a metre in radius, another closing out to it over a second.
+        Begin("Foe_Mark", false, 1f);
+        Add("Rim", "gx_ring", true, Rage, Rage, 1f, 1f, 2.3f, 2.3f, -1f).Flat().Hold(0.9f);
+        Add("Closing", "gx_ring", true, RagePale, Rage, 1f, 1f, 2.3f, 2.3f, -1f).Flat().Grow(0.05f, 1f).Hold(0.8f);
+        Add("Floor", "gx_glow", true, Rage, Rage, 1f, 1f, 2.2f, 2.2f, -1f).Flat().Hold(0.3f);
+        EndFoe();
+
+        // A lane something's about to come down: a metre square, which the move stretches.
+        var lane = new GameObject("Foe_Lane");
+        var quad = new GameObject("Quad");
+        quad.transform.SetParent(lane.transform, false);
+        quad.transform.localPosition = Vector3.up * 0.08f; // clear of the floor's raised slabs
+        quad.AddComponent<MeshFilter>().sharedMesh = FlatQuad();
+        Material laneMat = Mat("gx_lane", true);
+        laneMat.SetColor("_BaseColor", new Color(Rage.r, Rage.g, Rage.b, 0.55f));
+        var laneRenderer = quad.AddComponent<MeshRenderer>();
+        laneRenderer.sharedMaterial = laneMat;
+        laneRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        Directory.CreateDirectory(FoeFolder);
+        PrefabUtility.SaveAsPrefabAsset(lane, $"{FoeFolder}/Foe_Lane.prefab");
+        Object.DestroyImmediate(lane);
+
+        // The caster's fire going to a brawler's hand, and an eye's sight on the player.
+        Thread("Foe_Link", "gx_streak", Fire, FireHot, 0.3f);
+        Thread("Foe_Sight", "gx_streak", new Color(Rage.r, Rage.g, Rage.b, 0.6f), new Color(Rage.r, Rage.g, Rage.b, 0.15f), 0.07f);
+
+        // The ball of fire in the hand, and in the air.
+        Begin("Foe_Orb", true, 1f);
+        Add("Core", "gx_glow", true, FireHot, FireHot, 0.2f, 0.3f, 0.7f, 0.9f, 14f, 0f, 0f, 0.9f);
+        Add("Flames", "gx_flame", true, FireHot, Fire, 0.25f, 0.45f, 0.3f, 0.55f, 26f, 0f, 0f, 0.8f).Sphere(0.18f, 0.2f, 0.9f, -0.5f).World();
+        Add("Sparks", "gx_glow", true, FireHot, Fire, 0.3f, 0.6f, 0.05f, 0.1f, 18f).Sphere(0.25f, 0.5f, 2f, 0.6f).World();
+        Glow(Fire, 5f, 4f, 0f);
+        EndFoe();
+
+        // It bursting (drawn 2 m in radius).
+        Begin("Foe_Blast", false, 1.1f);
+        Add("Flash", "gx_glow", true, FireHot, Fire, 0.16f, 0.16f, 3f, 3f, -1f, 0.4f, 0f, 0.9f);
+        Add("Wave", "gx_ring", true, FireHot, Fire, 0.4f, 0.4f, 4.6f, 4.6f, -1f, 0.06f).Flat().Grow(0.15f, 1f);
+        Add("Flames", "gx_flame", true, FireHot, Fire, 0.35f, 0.6f, 0.6f, 1.1f, -22f, 0.2f, 0f, 0.8f).Circle(1.2f, false).Move(1.5f, 4f, 1.5f).Spin();
+        Add("Smoke", "gx_puff", false, Soot, Soot, 0.7f, 1.1f, 1f, 1.7f, -9f, 0.4f, 0.1f, 0.5f).Sphere(0.8f, 0.4f, 1.6f, -0.3f).Spin();
+        Add("Embers", "gx_glow", true, FireHot, Fire, 0.5f, 1f, 0.06f, 0.14f, -26f, 0.3f).Sphere(0.5f, 3f, 7f, 1.2f);
+        Glow(Fire, 7f, 6f, 0.4f);
+        EndFoe();
+
+        AssetDatabase.SaveAssets();
+        Debug.Log("Gauntlet FX: enemy pack effects built");
+    }
+
+    // ---------------- The fallen priest's mending
+    private static readonly Color Mend = new Color(0.4f, 1f, 0.32f), MendPale = new Color(0.85f, 1f, 0.72f);
+
+    [MenuItem("Tools/Gauntlet FX/Build Priest FX")]
+    public static void BuildPriest()
+    {
+        Textures();
+
+        // The beam from its crozier to the one it mends: a soft band with a bright thread down the middle. The priest
+        // sets the two ends of both lines every frame.
+        var beam = new GameObject("Foe_MendBeam");
+        foreach ((string part, Color from, Color to, float width) in new[]
+        {
+            ("Band", new Color(Mend.r, Mend.g, Mend.b, 0.55f), new Color(Mend.r, Mend.g, Mend.b, 0.35f), 0.55f),
+            ("Thread", MendPale, MendPale, 0.13f),
+        })
+        {
+            var go = new GameObject(part);
+            go.transform.SetParent(beam.transform, false);
+            var line = go.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.positionCount = 2;
+            line.SetPositions(new[] { Vector3.zero, Vector3.forward });
+            line.widthMultiplier = width;
+            line.startColor = from;
+            line.endColor = to;
+            line.sharedMaterial = Mat("gx_streak", true);
+            line.textureMode = LineTextureMode.Stretch;
+            line.alignment = LineAlignment.View;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        Directory.CreateDirectory(FoeFolder);
+        PrefabUtility.SaveAsPrefabAsset(beam, $"{FoeFolder}/Foe_MendBeam.prefab");
+        Object.DestroyImmediate(beam);
+
+        // At the crozier, from the moment it's raised.
+        Begin("Foe_MendGlow", true, 1f);
+        Add("Core", "gx_glow", true, MendPale, Mend, 0.25f, 0.35f, 0.9f, 1.2f, 12f, 0f, 0f, 0.9f);
+        Add("Star", "gx_star", true, MendPale, Mend, 0.3f, 0.5f, 0.7f, 1.1f, 6f, 0f, 0f, 0.7f).Spin();
+        Add("Sparks", "gx_glow", true, MendPale, Mend, 0.4f, 0.8f, 0.05f, 0.11f, 14f).Sphere(0.2f, 0.3f, 1.2f, -0.4f).World();
+        Glow(Mend, 5f, 3.5f, 0f);
+        EndFoe();
+
+        // On the one being mended: a ring on the floor under it, and motes rising through it.
+        Begin("Foe_MendMotes", true, 1f);
+        Add("Ring", "gx_ring", true, Mend, Mend, 0.8f, 0.8f, 2.6f, 2.6f, 1.6f, 0.06f, 0f, 0.6f).Flat().Grow(0.6f, 1f);
+        Add("Floor", "gx_glow", true, Mend, Mend, 0.6f, 0.6f, 2.8f, 2.8f, 2f, 0.05f, 0f, 0.3f).Flat();
+        Add("Motes", "gx_glow", true, MendPale, Mend, 0.8f, 1.3f, 0.07f, 0.16f, 16f).Circle(0.7f, false).Move(1.2f, 2.2f).World();
+        Add("Crosses", "gx_star", true, MendPale, Mend, 0.7f, 1f, 0.2f, 0.34f, 4f, 0.4f).Circle(0.5f, false).Move(1f, 1.6f).World();
+        Glow(Mend, 4f, 2.5f, 0f);
+        EndFoe();
+
+        // The beam broken by a blow.
+        Begin("Foe_MendSnap", false, 0.7f);
+        Add("Flash", "gx_glow", true, MendPale, Mend, 0.14f, 0.14f, 2.2f, 2.2f, -1f, 0f, 0f, 0.9f);
+        Add("Burst", "gx_star", true, MendPale, Mend, 0.2f, 0.2f, 1.8f, 1.8f, -1f).Grow(0.3f, 1f);
+        Add("Shards", "gx_glow", true, MendPale, Mend, 0.3f, 0.6f, 0.06f, 0.14f, -18f).Sphere(0.15f, 2.5f, 6f, 1.5f);
+        Glow(Mend, 5f, 5f, 0.3f);
+        EndFoe();
+
+        AssetDatabase.SaveAssets();
+        Debug.Log("Gauntlet FX: priest effects built");
+    }
+
+    // ---------------- The summoner and its bomb rats
+    [MenuItem("Tools/Gauntlet FX/Build Summoner FX")]
+    public static void BuildSummoner()
+    {
+        Textures();
+
+        // Where a rat's about to come out, for as long as the call takes (it's built to take a second or so).
+        Begin("Foe_Summon", false, 1.1f);
+        Add("Rim", "gx_ring", true, Rage, Rage, 1.1f, 1.1f, 2.2f, 2.2f, -1f).Flat().Hold(0.9f);
+        Add("Closing", "gx_ring", true, RagePale, Rage, 1.1f, 1.1f, 2.2f, 2.2f, -1f).Flat().Grow(1f, 0.1f);
+        Add("Floor", "gx_glow", true, Fire, Rage, 1.1f, 1.1f, 2.1f, 2.1f, -1f).Flat().Hold(0.35f);
+        Add("Embers", "gx_glow", true, FireHot, Fire, 0.5f, 0.9f, 0.06f, 0.13f, 24f).Circle(0.9f, false).Move(1.2f, 2.4f);
+        Glow(Fire, 4f, 3f, 1.1f);
+        EndFoe();
+
+        // It out of the floor.
+        Begin("Foe_RatOut", false, 0.7f);
+        Add("Flash", "gx_glow", true, FireHot, Fire, 0.15f, 0.15f, 2f, 2f, -1f, 0.3f, 0f, 0.9f);
+        Add("Puff", "gx_puff", false, Soot, Soot, 0.5f, 0.8f, 0.6f, 1.1f, -7f, 0.2f, 0f, 0.6f).Sphere(0.3f, 0.6f, 1.6f, -0.3f).Spin();
+        Add("Sparks", "gx_glow", true, FireHot, Fire, 0.3f, 0.6f, 0.05f, 0.12f, -16f, 0.2f).Sphere(0.2f, 2f, 5f, 1.5f);
+        Glow(Fire, 4f, 4f, 0.3f);
+        EndFoe();
+
+        // The fuse burning on the bomb on its back.
+        Begin("Foe_Fuse", true, 1f);
+        Add("Spark", "gx_star", true, FireHot, Fire, 0.1f, 0.18f, 0.3f, 0.5f, 22f).Spin();
+        Add("Core", "gx_glow", true, FireHot, Fire, 0.15f, 0.2f, 0.3f, 0.4f, 14f);
+        Add("Sparks", "gx_glow", true, FireHot, Fire, 0.25f, 0.5f, 0.03f, 0.07f, 30f).Sphere(0.05f, 0.8f, 2.2f, 2.5f).World();
+        Add("Smoke", "gx_puff", false, Soot, Soot, 0.5f, 0.9f, 0.15f, 0.3f, 8f, 0f, 0f, 0.5f).Move(0.6f, 1.2f).World();
+        Glow(Fire, 2.5f, 2.5f, 0f);
+        EndFoe();
+
+        // The fuse gone out: the rat killed, or its summoner.
+        Begin("Foe_Fizzle", false, 0.8f);
+        Add("Last", "gx_glow", true, FireHot, Fire, 0.2f, 0.2f, 0.6f, 0.6f, -1f, 0f, 0f, 0.8f);
+        Add("Puff", "gx_puff", false, Soot, Soot, 0.6f, 1f, 0.4f, 0.8f, -6f, 0f, 0f, 0.6f).Sphere(0.1f, 0.3f, 0.9f, -0.4f).Spin();
+        EndFoe();
+
+        // The fire in the cage on the summoner's back.
+        Begin("Foe_CageFire", true, 1f);
+        Add("Flames", "gx_flame", true, FireHot, Fire, 0.4f, 0.7f, 0.4f, 0.7f, 20f, 0f, 0f, 0.8f).Sphere(0.14f, 0.2f, 0.6f, -1.4f);
+        Add("Embers", "gx_glow", true, FireHot, Fire, 0.6f, 1.1f, 0.04f, 0.09f, 12f).Sphere(0.15f, 0.4f, 1.2f, -1.2f).World();
+        Glow(Fire, 5f, 3f, 0f);
+        EndFoe();
+
+        AssetDatabase.SaveAssets();
+        Debug.Log("Gauntlet FX: summoner effects built");
+    }
+
+    // ---------------- The skeleton archer's shot
+    private static readonly Color Marrow = new Color(0.3f, 1f, 0.4f), MarrowPale = new Color(0.85f, 1f, 0.8f);
+
+    [MenuItem("Tools/Gauntlet FX/Build Archer FX")]
+    public static void BuildArcher()
+    {
+        Textures();
+
+        // Its line of sight on the player as it draws (it brightens and thickens it itself when it sets).
+        Thread("Foe_AimLine", "gx_streak", new Color(Marrow.r, Marrow.g, Marrow.b, 0.6f), new Color(Marrow.r, Marrow.g, Marrow.b, 0.2f), 0.06f);
+
+        // The arrow: a bright head with its streak behind it. The archer carries it along.
+        var arrow = new GameObject("Foe_Arrow");
+        var trail = arrow.AddComponent<TrailRenderer>();
+        trail.time = 0.14f;
+        trail.minVertexDistance = 0.05f;
+        trail.widthMultiplier = 0.16f;
+        trail.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
+        trail.startColor = MarrowPale;
+        trail.endColor = new Color(Marrow.r, Marrow.g, Marrow.b, 0f);
+        trail.sharedMaterial = Mat("gx_streak", true);
+        trail.alignment = LineAlignment.View;
+        trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        Directory.CreateDirectory(FoeFolder);
+        PrefabUtility.SaveAsPrefabAsset(arrow, $"{FoeFolder}/Foe_Arrow.prefab");
+        Object.DestroyImmediate(arrow);
+
+        // Where it lands: in the player, or in a wall.
+        Begin("Foe_ArrowHit", false, 0.5f);
+        Add("Flash", "gx_glow", true, MarrowPale, Marrow, 0.12f, 0.12f, 1.1f, 1.1f, -1f, 0f, 0f, 0.9f);
+        Add("Spark", "gx_star", true, MarrowPale, Marrow, 0.16f, 0.16f, 0.9f, 0.9f, -1f).Grow(0.3f, 1f);
+        Add("Splinters", "gx_glow", true, MarrowPale, Marrow, 0.25f, 0.45f, 0.04f, 0.09f, -12f).Sphere(0.1f, 2f, 5f, 2f);
+        EndFoe();
+
+        AssetDatabase.SaveAssets();
+        Debug.Log("Gauntlet FX: archer effects built");
     }
 }

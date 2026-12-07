@@ -2,6 +2,11 @@
 
 public class BasicEnemy : BaseEnemy
 {
+    protected override string LightEvent => "event:/Foes/Grunt_Punch";
+    protected override string HeavyEvent => "event:/Foes/Grunt_Kick";
+    protected override string ChargeEvent => "event:/Foes/Grunt_Charge";
+    protected override string HurtEvent => "event:/Foes/Grunt_Hurt";
+
     [Header("AI Settings")]
     [SerializeField] private float attackDistance = 2.5f;
     [SerializeField] private float chargeDistance = 8f;
@@ -14,6 +19,7 @@ public class BasicEnemy : BaseEnemy
     protected override void Update()
     {
         base.Update();
+        if (InPackMove) return; // in a move with another (BaseEnemy.Pack): its own thinking waits
 
         // Don't continue if dead, stunned, in hit stun, or dashing back
         if (IsDead() || isStunned || isInHitStun) return;

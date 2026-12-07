@@ -709,7 +709,7 @@ public partial class PlayerCombat : MonoBehaviour
     /// <summary>An enemy's elements are both there, and it won't go off by itself.</summary>
     public void TeachTwin()
     {
-        if (_twinTaught || TwinStrike == null || KeyHints.Showing) return;
+        if (_twinTaught || TwinStrike == null || KeyHints.Showing || !KeyHints.Enabled) return;
         _twinTaught = true;
         _twinHint = Time.unscaledTime + 9f;
         KeyHints.Show(new KeyHints.Row { Action = "LightAttack+HeavyAttack", Label = MetaUi.L("Meta_Twin_Hint") });
@@ -1003,7 +1003,7 @@ public partial class PlayerCombat : MonoBehaviour
         AttackPassive passive = PassiveFor(right);
         passive.Twin = twin;
 
-        float maxBonus = (passive.Active && passive.Element == ElementType.Wind) || passive.Style == GauntletStyle.Siege ? WindChargeBonus : 0.5f;
+        float maxBonus = passive.Active && passive.Element == ElementType.Wind ? WindChargeBonus : passive.Style == GauntletStyle.Siege ? SiegeChargeBonus : 0.5f;
         float chargeBonus = 1f + _swingCharge * maxBonus;
         int finalDamage = Mathf.RoundToInt(Mathf.RoundToInt(_statsManager.DamageOf(right)) * _currentAttackNode.DamageMult * chargeBonus
                                            * StyleDamage(passive.Style));

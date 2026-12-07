@@ -79,6 +79,8 @@ public class ShieldHealth : MonoBehaviour
 
         isBroken = true;
         shieldCollider.enabled = false;
+        FoeFx.Play("Foe_ShieldBreak", transform.position, transform.rotation);
+        FMODUnity.RuntimeManager.PlayOneShot("event:/Foes/Shield_Break", transform.position);
         ownerEnemy?.OnShieldBroken();
         // The shield giving way: the hardest hit there is on it.
         if (ownerEnemy != null) HitFeel.EnemyHit(ownerEnemy, HitStrength.Heavy);

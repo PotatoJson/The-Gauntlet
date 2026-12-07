@@ -93,7 +93,8 @@ public static class MetaCatalog
     public static readonly (string Id, bool Boss)[] Foes =
     {
         ("BasicEnemy", false), ("EliteEnemy", false), ("EyeEnemy", false), ("CasterEnemy", false), ("ShieldEnemy", false),
-        ("SpinningEnemy", false), ("BiterEnemy", false), ("DemonBoss", true), ("HellLord", true), ("InkShadow", true),
+        ("SpinningEnemy", false), ("BiterEnemy", false), ("ArcherEnemy", false), ("PriestEnemy", false), ("SummonerEnemy", false),
+        ("DemonBoss", true), ("HellLord", true), ("InkShadow", true),
     };
 
     public static Sprite Icon(string icon) => MetaUi.Sprite(icon);

@@ -706,7 +706,45 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 13e0fc4eaf3cbfd4f8ab1b318060cca3, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3163023720817333196}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 13e0fc4eaf3cbfd4f8ab1b318060cca3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6958799522603935006}
   m_SourcePrefab: {fileID: 100100000, guid: 13e0fc4eaf3cbfd4f8ab1b318060cca3, type: 3}
+--- !u!4 &862890868688576361 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 9216365016274675698, guid: 13e0fc4eaf3cbfd4f8ab1b318060cca3, type: 3}
+  m_PrefabInstance: {fileID: 8367267590619265179}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2893620712621202126 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6644697585590215253, guid: 13e0fc4eaf3cbfd4f8ab1b318060cca3, type: 3}
+  m_PrefabInstance: {fileID: 8367267590619265179}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &3591682678816097978 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5027910368546930209, guid: 13e0fc4eaf3cbfd4f8ab1b318060cca3, type: 3}
+  m_PrefabInstance: {fileID: 8367267590619265179}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5320715663524300469 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4451943738348338734, guid: 13e0fc4eaf3cbfd4f8ab1b318060cca3, type: 3}
+  m_PrefabInstance: {fileID: 8367267590619265179}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5884986388661952661 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -6506247381123885042, guid: 13e0fc4eaf3cbfd4f8ab1b318060cca3, type: 3}
+  m_PrefabInstance: {fileID: 8367267590619265179}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &7493146422341545898 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1433131434114537265, guid: 13e0fc4eaf3cbfd4f8ab1b318060cca3, type: 3}
+  m_PrefabInstance: {fileID: 8367267590619265179}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &8162954131534225043 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8838839825867446776, guid: 13e0fc4eaf3cbfd4f8ab1b318060cca3, type: 3}
+  m_PrefabInstance: {fileID: 8367267590619265179}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &8328344247673724784 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 13e0fc4eaf3cbfd4f8ab1b318060cca3, type: 3}
@@ -801,6 +839,17 @@ MonoBehaviour:
   animator: {fileID: 0}
   weight: 1
   hitVfxPrefab: {fileID: 982966250709117466, guid: a6411fcc75c2ae04298bd2d791ac6824, type: 3}
+  circleSpeedFraction: 0.65
+  alertRadius: 14
+  searchLookSeconds: 3
+  limbHitboxes: 1
+  limbStrikeSeconds: 0.18
+  limbRadius: 0.5
+  evadeChance: 0.3
+  evadeDistance: 2.6
+  evadeSeconds: 0.3
+  evadeCooldown: 5
+  hitKnockback: {x: 0.3, y: 0.9}
   attackDistance: 2.5
   chargeDistance: 8
   heavyAttackChance: 0.299
@@ -857,3 +906,39 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemyAudio
   footstepEventPath: event:/Enemies/Grunt_Footstep
   strideLength: 1.8
+--- !u!114 &6958799522603935006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8709935683431744970}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad2633c926a60f64aa4dd8d67cb027ce, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyHurtZones
+  Zones:
+  - Where: 1
+    Bone: {fileID: 5320715663524300469}
+    Radius: 0.32
+  - Where: 0
+    Bone: {fileID: 7493146422341545898}
+    Radius: 0.5
+  - Where: 0
+    Bone: {fileID: 862890868688576361}
+    Radius: 0.42
+  - Where: 2
+    Bone: {fileID: 2893620712621202126}
+    Radius: 0.3
+  - Where: 2
+    Bone: {fileID: 8162954131534225043}
+    Radius: 0.3
+  - Where: 2
+    Bone: {fileID: 3591682678816097978}
+    Radius: 0.25
+  - Where: 2
+    Bone: {fileID: 5884986388661952661}
+    Radius: 0.25
+  HeadDamage: 1.3
+  LegDamage: 0.85

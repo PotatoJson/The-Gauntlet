@@ -49,6 +49,7 @@ public class EliteEnemy : BaseEnemy
     protected override void Update()
     {
         base.Update();
+        if (InPackMove) return; // in a move with another (BaseEnemy.Pack): its own thinking waits
 
         // Don't continue if dead, stunned, or in hit stun
         if (IsDead() || isStunned || isInHitStun) return;
@@ -246,6 +247,7 @@ public class EliteEnemy : BaseEnemy
     /// Powerful sword slam - used standalone or as combo finisher
     /// </summary>
     protected override string AttackEvent => "event:/Enemies/Elite_Attack";
+    protected override string HurtEvent => "event:/Foes/Elite_Hurt";
 
     public void SwordSlam()
     {
@@ -281,13 +283,15 @@ public class EliteEnemy : BaseEnemy
     public void EnableSwordSwingHitbox()
     {
         swordHitbox?.EnableHitbox(swordSwingDamage, lightAttackPoiseDamage);
-        PlayAttackSound();
+        SwingFx(false, 1.8f); // the blade's reach
+        PlaySound("event:/Foes/Elite_Swing");
     }
 
     public void EnableSwordSlamHitbox()
     {
         swordHitbox?.EnableHitbox(swordSlamDamage, heavyAttackPoiseDamage);
-        PlayAttackSound();
+        FoeFx.Play("Foe_Slam", EnemyFx.FloorUnder(transform.position + transform.forward * 1.8f)); // where the blade comes down
+        PlaySound("event:/Foes/Elite_Slam");
     }
 
     public void DisableSwordHitbox()

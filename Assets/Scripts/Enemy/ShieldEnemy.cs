@@ -3,6 +3,8 @@ using UnityEngine;
 
 public class ShieldEnemy : BaseEnemy
 {
+    protected override string HurtEvent => "event:/Foes/Shield_Hurt";
+
     [Header("Shield Settings")]
     [SerializeField] private float shieldBashDamage = 20f;
     [SerializeField] private float shieldBashInterval = 5f;
@@ -32,6 +34,7 @@ public class ShieldEnemy : BaseEnemy
 
     private bool shieldBroken;
     private bool isShieldRecovering;
+    protected override bool PackFit => !shieldBroken && !isShieldRecovering; // no shield to kneel behind, or busy getting it back
     private bool isBlocking;
     private float shieldBashTimer;
 
@@ -66,6 +69,7 @@ public class ShieldEnemy : BaseEnemy
         }
 
         base.Update();
+        if (InPackMove) return; // in a move with another (BaseEnemy.Pack): its own thinking waits
 
         if (IsDead() || isStunned || isInHitStun) return;
         if (!isAware || !isEngaged) return;
@@ -250,7 +254,7 @@ public class ShieldEnemy : BaseEnemy
         Vector3 front = ShieldFront;
         if (shieldBashFx != null) Destroy(Instantiate(shieldBashFx, front, transform.rotation), 3f);
         EnemyFx.Impact(new Vector3(front.x, transform.position.y + 0.05f, front.z), 1.8f, EnemyFx.Fire);
-        FMODUnity.RuntimeManager.PlayOneShot("event:/Environment/Gate_Open", front);
+        FMODUnity.RuntimeManager.PlayOneShot("event:/Foes/Shield_Bash", front);
         TryDamagePlayerHitbox(shieldBashDamage, 100, shieldBashHitboxOffset, shieldBashHitboxSize);
     }
 

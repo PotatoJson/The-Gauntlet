@@ -12,7 +12,7 @@ public partial class PlayerCombat
     [SerializeField] private GameObject _bloodBurnFx;
     [SerializeField] private GameObject _bloodBerserkFx, _bloodShellFx, _bloodShatterFx, _bloodStoneFx, _bloodSurgeFx;
 
-    private const float BloodHeal = 0.2f;                              // of a hit, back as health
+    private const float BloodHeal = 0.1f;                              // of a hit, back as health (0.2 healed far more than a punch cost)
     // Fire
     private const float SelfBurnShare = 0.01f, SelfBurnSeconds = 4f;   // of his health a second, after a punch
     private const float MendShare = 0.015f, MendSeconds = 3f;          // of his health a second, for each thing the enemy struck is suffering

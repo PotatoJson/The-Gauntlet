@@ -134,7 +134,10 @@ public class PlayerArrow : MonoBehaviour
         CombatInput kind = _pierce ? CombatInput.Heavy : CombatInput.Light;
 
         HitFeel.InMelee = true; // play the hit feedback below, not BaseEnemy's own
-        try { enemy.TakeDamage(_damage); }
+        HurtZone zone = EnemyHurtZones.Of(enemy, at, out float zoneDamage); // a shot to the head
+        enemy.StruckFrom(_velocity, _pierce, zone);
+        if (zone == HurtZone.Head) FoeFx.Play("Foe_HeadHit", at);
+        try { enemy.TakeDamage(_damage * zoneDamage); }
         finally { HitFeel.InMelee = false; }
         HitFeel.EnemyHit(enemy, enemy.IsDead() ? HitStrength.Kill : _pierce ? HitStrength.Heavy : HitStrength.Light);
         if (enemy.IsDead() && _fist != null && Vector3.Distance(_fist.transform.position, enemy.transform.position) >= LongShot)

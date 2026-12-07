@@ -2,6 +2,8 @@ using UnityEngine;
 
 public class SpinningEnemy : BaseEnemy
 {
+    protected override string HurtEvent => "event:/Foes/Spinner_Hurt";
+
     // The spinning enemy is its own kind of rush, so it ignores the group's attack tokens.
     protected override bool UsesAttackTokens => false;
 
@@ -26,12 +28,17 @@ public class SpinningEnemy : BaseEnemy
     private GameObject spawnedAxe;
     private bool hasAggroPosePlayed;
     private bool movementUnlocked;
+    protected override bool PackFit => movementUnlocked && spawnedAxe != null; // not till it has taken up its axe
 
     private static readonly int AnimAggroPose = Animator.StringToHash("AggroPose");
 
     protected override void Update()
     {
         base.Update();
+        // However it came to know of the player (seeing them, or woken by another's alarm), it takes up its axe first:
+        // the end of that pose is what lets it move. An alarm used to skip it, and leave it standing for good.
+        if (isAware && !hasAggroPosePlayed && !IsDead()) TriggerAggroPose();
+        if (InPackMove) return; // in a move with another (BaseEnemy.Pack): its own thinking waits
 
         if (!isAware && !isEngaged && !isStunned && !isAttacking && !isCharging && !isInHitStun)
         {
@@ -41,17 +48,6 @@ public class SpinningEnemy : BaseEnemy
                 navAgent.ResetPath();
                 navAgent.velocity = Vector3.zero;
             }
-        }
-    }
-
-    protected override void CheckAwareness()
-    {
-        bool wasAware = isAware;
-        base.CheckAwareness();
-
-        if (!wasAware && isAware)
-        {
-            TriggerAggroPose();
         }
     }
 
@@ -171,6 +167,7 @@ public class SpinningEnemy : BaseEnemy
     private void StartWhirl()
     {
         StopWhirl();
+        PlaySound("event:/Foes/Spinner_Spin"); // the wind-up, over the whirl that goes on
         _whirl = FMODUnity.RuntimeManager.CreateInstance("event:/Enemies/Spinner_Whirl");
         FMODUnity.RuntimeManager.AttachInstanceToGameObject(_whirl, gameObject);
         _whirl.start();

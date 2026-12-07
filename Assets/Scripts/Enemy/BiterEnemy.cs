@@ -2,6 +2,8 @@ using UnityEngine;
 
 public class BiterEnemy : BaseEnemy
 {
+    protected override string HurtEvent => "event:/Foes/Biter_Hurt";
+
     [Header("Biter Enemy Settings")]
     [SerializeField] private float biteRange = 2.5f;
 
@@ -28,6 +30,7 @@ public class BiterEnemy : BaseEnemy
     protected override void Update()
     {
         base.Update();
+        if (InPackMove) return; // in a move with another (BaseEnemy.Pack): its own thinking waits
 
         if (IsDead() || isStunned || isInHitStun) return;
 
@@ -104,7 +107,7 @@ public class BiterEnemy : BaseEnemy
     protected override void OnMeleeHitFx(bool heavy)
     {
         EnemyFx.Bite(transform.TransformPoint(lightAttackHitboxOffset) + Vector3.up * 0.2f);
-        FMODUnity.RuntimeManager.PlayOneShot("event:/Enemies/Biter_Bite", transform.position);
+        FMODUnity.RuntimeManager.PlayOneShot("event:/Foes/Biter_Snap", transform.position);
     }
 
     protected override void OnLightAttackLanded()

@@ -11,7 +11,8 @@ public partial class PlayerCombat
     // Siege: every press charges, which nothing breaks; a strong enough one sends out a shockwave.
     private const float SiegeChargeScale = 1.4f;  // longer to reach full, for more
     private const float SiegeWaveAt = 0.6f;       // of a full charge
-    private const float SiegeWaveShare = 0.5f;    // of the punch, to everything in the wave
+    private const float SiegeWaveShare = 0.4f;    // of the punch, to everything in the wave
+    private const float SiegeChargeBonus = 0.75f; // a full charge adds this much (a plain heavy adds 0.5): 100 at base one-shot the first level
     private const float SiegeWaveRadius = 2.5f, SiegeWaveGrowth = 2f;
 
     // Conduit: weaker punches, mana back on each hit (HitboxController), and its skill goes off twice.
@@ -24,7 +25,7 @@ public partial class PlayerCombat
     private float _cometSpeed;
 
     // Bloodbound: health for stamina, harder the lower it is (and healing on hits, HitboxController).
-    private const float BloodPerStamina = 0.3f;
+    private const float BloodPerStamina = 0.4f; // a punch costs 2.4 health and a landed one heals 2.5 (BloodHeal): even when it lands, a loss when it misses
     private const float BloodRage = 0.6f; // more, at no health left
 
     private void TickStyles()

@@ -137,10 +137,18 @@ public class HitboxController : MonoBehaviour
             if(_alreadyHit.Add(enemyRoot))
             {
                 HitFeel.InMelee = true; // BaseEnemy skips its own feedback; this hit plays the melee version below
-                try { enemyScript.TakeDamage(_currentDamage); }
+                // Where on it the fist lands (its head hurts more, its legs less)...
+                HurtZone zone = EnemyHurtZones.Of(enemyScript, _collider.bounds.center, out float zoneDamage);
+                // ...and the way this fist is going as it lands: out from him, and across from its own side.
+                Transform body = transform.root;
+                Vector3 across = name.Contains("Right") ? -body.right : body.right; // (by its name: a cross ends up past his middle)
+                enemyScript.StruckFrom(Vector3.ProjectOnPlane(enemyScript.transform.position - body.position, Vector3.up).normalized + across * 0.6f,
+                    _currentAttackType == CombatInput.Heavy, zone);
+                try { enemyScript.TakeDamage(Mathf.RoundToInt(_currentDamage * zoneDamage)); }
                 finally { HitFeel.InMelee = false; }
 
-                HitFeel.EnemyHit(enemyScript, enemyScript.IsDead() ? HitStrength.Kill
+                if (zone == HurtZone.Head) FoeFx.Play("Foe_HeadHit", _collider.bounds.center);
+                HitFeel.EnemyHit(enemyScript, enemyScript.IsDead() ? HitStrength.Kill : zone == HurtZone.Head ? HitStrength.Heavy
                     : _currentAttackType == CombatInput.Heavy ? HitStrength.Heavy : HitStrength.Light);
 
                 Vector3 spawnPosition = other.ClosestPoint(transform.position);

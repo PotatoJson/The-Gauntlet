@@ -56,33 +56,44 @@ public class GauntletInteractable : MonoBehaviour
 
     private void GenerateRandomLoot()
     {
+        // A gauntlet marked Retired on its data (switched off for now, or gone for good) is never offered, whichever
+        // chests still list it: switching one back on is unticking that, with no scene to touch.
+        List<GameObject> pool = PossibleGauntlets != null ? PossibleGauntlets.FindAll(Offered) : new List<GameObject>();
+
         // One gauntlet (the tutorial's chest): that one, plain, and no second choice.
-        if (PossibleGauntlets != null && PossibleGauntlets.Count == 1)
+        if (pool.Count == 1)
         {
-            GauntletPrefabA = PossibleGauntlets[0];
+            GauntletPrefabA = pool[0];
             RarityA = GauntletRarity.Common;
             return;
         }
 
-        if (PossibleGauntlets == null || PossibleGauntlets.Count < 2)
+        if (pool.Count < 2)
         {
             Debug.LogError("GauntletInteractable needs at least 1 gauntlet in its PossibleGauntlets list!");
             return;
         }
 
         // 1. Pick Option A
-        int indexA = Random.Range(0, PossibleGauntlets.Count);
-        GauntletPrefabA = PossibleGauntlets[indexA];
+        int indexA = Random.Range(0, pool.Count);
+        GauntletPrefabA = pool[indexA];
         RarityA = GetRandomRarity(PedestalLevel);
 
         // 2. Pick Option B (Ensure it's not the same element as A)
-        int indexB = Random.Range(0, PossibleGauntlets.Count);
+        int indexB = Random.Range(0, pool.Count);
         while (indexB == indexA)
         {
-            indexB = Random.Range(0, PossibleGauntlets.Count);
+            indexB = Random.Range(0, pool.Count);
         }
-        GauntletPrefabB = PossibleGauntlets[indexB];
+        GauntletPrefabB = pool[indexB];
         RarityB = GetRandomRarity(PedestalLevel);
+    }
+
+    private static bool Offered(GameObject prefab)
+    {
+        if (prefab == null) return false;
+        GauntletManager manager = prefab.GetComponentInChildren<GauntletManager>(true);
+        return manager == null || manager.LinkedGauntletData == null || !manager.LinkedGauntletData.Retired;
     }
 
     // The Codex's Fortune page can lift the roll a rarity.

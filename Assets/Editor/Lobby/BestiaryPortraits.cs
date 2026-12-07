@@ -18,6 +18,7 @@ public static class BestiaryPortraits
         { "BasicEnemy", "Demon-Grunt" }, { "EliteEnemy", "Demon-Elite" }, { "EyeEnemy", "Eyeball-anims" },
         { "CasterEnemy", "Caster-anims" }, { "ShieldEnemy", "Shield-Skelly" }, { "SpinningEnemy", "Beyblade-anims" },
         { "BiterEnemy", "Biter-anims" }, { "DemonBoss", "Demon-Boss" }, { "HellLord", "HellLord-anims" }, { "InkShadow", "Ink-Shadow" },
+        { "ArcherEnemy", "Skeleton-Archer" }, { "PriestEnemy", "Fallen-Priest" }, { "SummonerEnemy", "Pit-Summoner" },
     };
 
     /// <summary>Poses every foe now; renders them a couple of editor frames later, once their skinned meshes have
@@ -58,7 +59,7 @@ public static class BestiaryPortraits
 
     /// <summary>The two halves of <see cref="Bake"/>, for driving it a step at a time (the delayed calls only run
     /// while the editor has focus).</summary>
-    public static void PoseOnly()
+    public static void PoseOnly(params string[] only) // just these foes, when new ones are added: the rest keep their pictures
     {
         // Instances orphaned by a domain reload between the two halves would overlap (z-fight) the new ones.
         foreach (Transform t in Resources.FindObjectsOfTypeAll<Transform>())
@@ -67,6 +68,7 @@ public static class BestiaryPortraits
         int i = 0;
         foreach (var pair in Prefabs)
         {
+            if (only.Length > 0 && System.Array.IndexOf(only, pair.Key) < 0) continue;
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Enemies/{pair.Value}.prefab");
             if (prefab == null) continue;
             var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
@@ -204,8 +206,24 @@ public static class BestiaryPortraits
         foreach (Renderer r in go.GetComponentsInChildren<Renderer>())
         {
             if (!r.enabled || r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
-            if (!any) { b = r.bounds; any = true; }
-            else b.Encapsulate(r.bounds);
+            Bounds box = r.bounds;
+            // A skinned mesh's own bounds can be far looser than the figure (they come from its import, not its pose),
+            // which frames it small: measure it as it stands.
+            if (r is SkinnedMeshRenderer skin && skin.sharedMesh != null)
+            {
+                var posed = new Mesh { hideFlags = HideFlags.DontSave };
+                skin.BakeMesh(posed, true);
+                Vector3[] points = posed.vertices;
+                Matrix4x4 place = skin.transform.localToWorldMatrix;
+                if (points.Length > 0)
+                {
+                    box = new Bounds(place.MultiplyPoint3x4(points[0]), Vector3.zero);
+                    foreach (Vector3 point in points) box.Encapsulate(place.MultiplyPoint3x4(point));
+                }
+                Object.DestroyImmediate(posed);
+            }
+            if (!any) { b = box; any = true; }
+            else b.Encapsulate(box);
         }
         return any;
     }

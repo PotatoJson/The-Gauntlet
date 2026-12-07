@@ -110,6 +110,7 @@ public class RewardMenuManager : MonoBehaviour
     {
         if (!_activeRewardGems.Contains(gem)) return;
         _currentlySlottedGem = gem;
+        if (_infusionHint && IsInfusion(gem.gameObject)) KeyHints.Tick(0);
         UpdateGemInteractability(false);
     }
 
@@ -265,6 +266,8 @@ public class RewardMenuManager : MonoBehaviour
             }
         }
 
+        TeachInfusion(chosenGems);
+
         List<Button> spawnedButtons = new List<Button>();
         GameObject firstSpawnedGem = null;
         List<GameObject> gemsForAnimation = new List<GameObject>(); // --- HOOK FOR DROPS ---
@@ -294,6 +297,25 @@ public class RewardMenuManager : MonoBehaviour
 
         TrapControllerFocus(spawnedButtons);
         InitializeFocusState(firstSpawnedGem);
+    }
+
+    // The first reward ever to hold an infusion gem says where it goes: nothing else tells the player what the socket
+    // on a gauntlet's wrist is for. Low on the screen while this menu is up, ticked once one is socketed.
+    private const string InfusionTaught = "InfusionTaught";
+    private bool _infusionHint;
+
+    private void TeachInfusion(List<GameObject> gems)
+    {
+        if (!KeyHints.Enabled || MetaProgress.Flag(InfusionTaught) || !gems.Exists(IsInfusion)) return;
+        MetaProgress.SetFlag(InfusionTaught);
+        _infusionHint = true;
+        KeyHints.Show(new KeyHints.Row { Action = null, Label = MetaUi.L("Meta_Infusion_Hint") });
+    }
+
+    private static bool IsInfusion(GameObject prefab)
+    {
+        DraggableGem gem = prefab != null ? prefab.GetComponentInChildren<DraggableGem>(true) : null;
+        return gem != null && gem.LinkedGemData is StatGemData stat && stat.IsInfusion;
     }
 
     private GameObject SpawnAndScatterGem(GameObject prefab)
@@ -689,6 +711,7 @@ public class RewardMenuManager : MonoBehaviour
     {
         _isClosing = false;
         _isCurrentlyRewardPhase = false;
+        if (_infusionHint) { _infusionHint = false; KeyHints.Hide(); }
         GauntletScreenFx.CloseNow(characterScreenRoot);
         if (expBarRoot != null) expBarRoot.SetActive(true);
         if (descriptionPanelGroup != null) descriptionPanelGroup.alpha = 0f;
@@ -722,7 +745,7 @@ public class RewardMenuManager : MonoBehaviour
         if (taken != null && taken.LinkedGemData != null && taken.LinkedGemData.gemType == GemType.Skill
             && taken.GetComponentInParent<SkillSlotManager>(true) != null // the screen is already off by now
             && RunTracker.LevelDepth(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name) == 1
-            && TutorialNotificationManager.Instance != null)
+            && TutorialNotificationManager.Instance != null && KeyHints.Enabled)
         {
             bool primary = InventoryManager.Instance == null || taken.transform.IsChildOf(InventoryManager.Instance.primaryGauntlet.transform);
             TutorialNotificationManager.Instance.ShowTutorial(primary, "Skill Gem");

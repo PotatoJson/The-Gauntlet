@@ -4,7 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 
 [RequireComponent(typeof(NavMeshAgent))]
-public abstract class BaseEnemy : MonoBehaviour
+public abstract partial class BaseEnemy : MonoBehaviour
 {
     [Header("Health")]
     [SerializeField] protected float maxHealth = 100f;
@@ -138,7 +138,7 @@ public abstract class BaseEnemy : MonoBehaviour
 
     public bool GroupAIActive => UsesAttackTokens;
     public bool IsEngagedWithPlayer => isAware && isEngaged;
-    public bool IsAttackingOrCharging => isAttacking || isCharging;
+    public bool IsAttackingOrCharging => isAttacking || isCharging || InPackMove;
 
     private Vector3 _lastSeenPlayerPos;
     private bool _hasSeenPlayer;
@@ -214,6 +214,7 @@ public abstract class BaseEnemy : MonoBehaviour
     protected virtual void Update()
     {
         if (currentHealth <= 0) return;
+        TickOwnFx();
 
         if (isAware || isEngaged)
         {
@@ -237,6 +238,8 @@ public abstract class BaseEnemy : MonoBehaviour
             }
             return;
         }
+
+        if (Evading || InPackMove) { UpdateAnimatorParameters(); return; } // stepping aside, or in a move with another: nothing else till it has
 
         if (attackCooldownTimer > 0)
             attackCooldownTimer -= Time.deltaTime;
@@ -404,14 +407,19 @@ public abstract class BaseEnemy : MonoBehaviour
         animator.SetFloat("VelocityZ", localVelocityDir.z);
     }
 
+    private const float HitStunFall = 6f; // metres a second
+
     private void OnAnimatorMove()
     {
         if (animator == null) return;
         if (isAttacking || isInHitStun)
         {
             if (navAgent.updatePosition) navAgent.updatePosition = false;
-            transform.position += AdjustRootMotion(animator.deltaPosition);
-            navAgent.nextPosition = transform.position;
+            Vector3 to = transform.position + AdjustRootMotion(animator.deltaPosition);
+            navAgent.nextPosition = to;
+            // Reeling, it comes down to the floor: a blow that cuts a leap short doesn't leave it hanging where the leap had got to.
+            if (isInHitStun) to.y = Mathf.MoveTowards(transform.position.y, navAgent.nextPosition.y + navAgent.baseOffset, HitStunFall * Time.deltaTime);
+            transform.position = to;
         }
         else
         {
@@ -526,7 +534,7 @@ public abstract class BaseEnemy : MonoBehaviour
 
     protected void ChasePlayer()
     {
-        if (isAttacking || isStunned || isCharging || isInHitStun || player == null) return;
+        if (Evading || InPackMove || isAttacking || isStunned || isCharging || isInHitStun || player == null) return;
         if (!HasLineOfSightToPlayer())
         {
             OnLostSight();
@@ -545,9 +553,67 @@ public abstract class BaseEnemy : MonoBehaviour
 
         playerManager?.SetInCombat();
 
-        if (Vector3.SqrMagnitude(navAgent.destination - player.position) > 1.5f)
-            navAgent.SetDestination(player.position);
+        Vector3 goal = ApproachPoint();
+        if (Vector3.SqrMagnitude(navAgent.destination - goal) > 0.5f)
+            navAgent.SetDestination(goal);
     }
+
+    #region Approach
+    [Header("Approach (melee enemies that take turns)")]
+    [Tooltip("How many degrees off the straight line to the player it heads while it's still coming, so it arrives round a curve and not down the line. Each enemy makes a little more or less of it.")]
+    [SerializeField] private float approachAngle = 35f;
+    [Tooltip("This far outside its reach it stops curving and comes straight in.")]
+    [SerializeField] private float approachCommit = 1.5f;
+    [Tooltip("At most this many seconds ahead of a moving player it aims, to cut them off.")]
+    [SerializeField] private float approachLead = 0.5f;
+
+    private const float CurveFade = 1.5f, CurveAhead = 4f; // the curve straightens over this much before it commits; and it's steered by a point this far on
+    private float _approachSide;                    // -1 / 1 while it's curving in, 0 when it isn't
+    private float _approachVary;                    // its own, so no two come in alike
+    private PlayerMovement _playerMove;
+
+    // Where one coming for the player heads: ahead of them if they're moving, and round to a side until it's close.
+    private Vector3 ApproachPoint()
+    {
+        Vector3 target = player.position;
+        if (!UsesAttackTokens || !NavMesh.SamplePosition(target, out NavMeshHit under, 1.5f, NavMesh.AllAreas)) return target;
+        target = under.position;
+
+        if (_approachVary == 0f) _approachVary = Random.Range(0.6f, 1.3f);
+        if (_playerMove == null) _playerMove = player.GetComponent<PlayerMovement>();
+
+        // Ahead of them by as long as it would take the two to meet (so one running at it isn't aimed past), and no
+        // further than the floor goes.
+        if (_playerMove != null)
+        {
+            Vector3 run = _playerMove.Velocity;
+            run.y = 0f;
+            float apart = Vector3.Distance(target, transform.position);
+            Vector3 ahead = target + run * Mathf.Min(approachLead, apart / (chaseSpeed + run.magnitude));
+            target = NavMesh.Raycast(target, ahead, out NavMeshHit edge, NavMesh.AllAreas) ? edge.position : ahead;
+        }
+
+        Vector3 to = target - transform.position;
+        to.y = 0f;
+        float distance = to.magnitude;
+        float commit = attackRange + approachCommit * (2f - _approachVary);
+        if (distance <= commit) { _approachSide = 0f; return target; }
+
+        // Round the side it was already moving on (off the ring it waited on), else either.
+        if (_approachSide == 0f)
+        {
+            float drift = Vector3.Dot(navAgent.velocity, Vector3.Cross(Vector3.up, to));
+            _approachSide = Mathf.Abs(drift) > 0.3f * distance ? Mathf.Sign(drift) : Random.value < 0.5f ? 1f : -1f;
+        }
+
+        float angle = approachAngle * _approachVary * Mathf.Clamp01((distance - commit) / CurveFade);
+        Vector3 curved = transform.position + Quaternion.AngleAxis(_approachSide * angle, Vector3.up) * to * (Mathf.Min(distance, CurveAhead) / distance);
+        if (!NavMesh.Raycast(navAgent.nextPosition, curved, out _, NavMesh.AllAreas)) return curved;
+
+        _approachSide = -_approachSide; // a wall that way: straight for now, and round the other if there's the room
+        return target;
+    }
+    #endregion
 
     protected virtual float FacePlayerTurnSpeed => 10f;
 
@@ -644,6 +710,16 @@ public abstract class BaseEnemy : MonoBehaviour
     // Sounds a kind of enemy can swap out. A null attack sound means that enemy plays its own at a better moment.
     protected virtual string AttackEvent => "event:/Enemies/Enemy_Attack";
     protected virtual string DeathEvent => "event:/Enemies/Enemy_Death";
+    // Each attack's own sound, and its own when it's hurt: an enemy with none of its own uses the shared ones.
+    protected virtual string LightEvent => AttackEvent;
+    protected virtual string HeavyEvent => AttackEvent;
+    protected virtual string ChargeEvent => null;
+    protected virtual string HurtEvent => "event:/Enemies/Enemy_Hurt";
+
+    protected void PlaySound(string sound)
+    {
+        if (!string.IsNullOrEmpty(sound)) FMODUnity.RuntimeManager.PlayOneShot(sound, transform.position);
+    }
 
     protected void PlayAttackSound()
     {
@@ -659,7 +735,7 @@ public abstract class BaseEnemy : MonoBehaviour
         navAgent.velocity = Vector3.zero;
         animator?.SetFloat(AnimLightRandom, Random.Range(0, 2));
         animator?.SetTrigger(AnimLightAttack);
-        PlayAttackSound();
+        PlaySound(LightEvent);
     }
 
     public virtual void HeavyAttack()
@@ -670,7 +746,7 @@ public abstract class BaseEnemy : MonoBehaviour
         navAgent.isStopped = true;
         navAgent.velocity = Vector3.zero;
         animator?.SetTrigger(AnimHeavyAttack);
-        PlayAttackSound();
+        PlaySound(HeavyEvent);
     }
 
     public virtual void ChargeAttack()
@@ -682,6 +758,7 @@ public abstract class BaseEnemy : MonoBehaviour
         navAgent.updatePosition = true;
         navAgent.speed = chargeSpeed;
         navAgent.SetDestination(player.position);
+        PlaySound(ChargeEvent);
     }
 
     protected virtual void UpdateChargeAttack()
@@ -713,7 +790,7 @@ public abstract class BaseEnemy : MonoBehaviour
     }
 
     protected virtual bool CanPerformAction() =>
-        !isAttacking && !isStunned && !isCharging && !isInHitStun && attackCooldownTimer <= 0 && MayStartAttack();
+        !Evading && !InPackMove && !PackCalled && !isAttacking && !isStunned && !isCharging && !isInHitStun && attackCooldownTimer <= 0 && MayStartAttack();
 
     // Melee enemies need the group's permission (an attack token) before they swing or charge.
     private bool MayStartAttack()
@@ -765,9 +842,14 @@ public abstract class BaseEnemy : MonoBehaviour
 
         if (IsDotTick) return;
 
-        FMODUnity.RuntimeManager.PlayOneShot("event:/Enemies/Enemy_Hurt", transform.position);
+        PlaySound(HurtEvent);
 
-        if (isHitImmune || isCharging && damage < 20f) return;
+        if (isHitImmune || isCharging && damage < 20f)
+        {
+            // Not staggered again so soon (or at all, mid-charge), but a blow still shows on it where it isn't mid-swing.
+            if (isHitImmune && !isAttacking && !isCharging && !isStunned && !Evading && !InPackMove) Flinch(false, 0.5f);
+            return;
+        }
 
         isAttacking = false;
         isCharging = false;
@@ -790,6 +872,9 @@ public abstract class BaseEnemy : MonoBehaviour
     protected virtual void Die()
     {
         StopAllCoroutines();
+        if (_stunFx != null) Destroy(_stunFx);
+        FoeFx.Fade(_chargeDust);
+        if (OwnFx) FoeFx.Play("Foe_Death", Middle);
         isAttacking = false;
         isCharging = false;
         isRecovering = false;
@@ -844,6 +929,8 @@ public abstract class BaseEnemy : MonoBehaviour
     public void OnLightAttackHit()
     {
         OnMeleeHitFx(false);
+        SwingFx(false);
+        if (LimbStrike(lightAttackDamage, lightAttackPoiseDamage, true)) return; // its fist itself
         if (playerHealth == null && player != null) playerHealth = player.GetComponentInParent<PlayerHealth>();
         float before = playerHealth != null ? playerHealth.CurrentHealth : 0f;
         if (TryDamagePlayerHitbox(lightAttackDamage, lightAttackPoiseDamage, lightAttackHitboxOffset, lightAttackHitboxSize)
@@ -853,14 +940,19 @@ public abstract class BaseEnemy : MonoBehaviour
 
     /// <summary>A light attack actually hurt the player. Enemies override this for what the hit does besides damage.</summary>
     protected virtual void OnLightAttackLanded() { }
-    public void OnHeavyAttackHit() { OnMeleeHitFx(true); DealHeavyHit(); }
+    public void OnHeavyAttackHit() { OnMeleeHitFx(true); SwingFx(true); DealHeavyHit(); }
 
     /// <summary>The swing animation reached its hit frame. Enemies override this to play their own effect.</summary>
     protected virtual void OnMeleeHitFx(bool heavy) { }
 
     /// <summary>Damages whatever is in the heavy hitbox. Enemies whose reach changes per attack override this.</summary>
-    protected virtual void DealHeavyHit() => TryDamagePlayerHitbox(heavyAttackDamage, heavyAttackPoiseDamage, heavyAttackHitboxOffset, heavyAttackHitboxSize);
-    public void OnChargeAttackHit() => TryDamagePlayerHitbox(chargeAttackDamage, chargeAttackPoiseDamage, chargeAttackHitboxOffset, chargeAttackHitboxSize);
+    protected virtual void DealHeavyHit()
+    {
+        if (!LimbStrike(heavyAttackDamage, heavyAttackPoiseDamage)) HeavyBox();
+    }
+    private void HeavyBox() => TryDamagePlayerHitbox(heavyAttackDamage, heavyAttackPoiseDamage, heavyAttackHitboxOffset, heavyAttackHitboxSize);
+    public void OnChargeAttackHit() { SwingFx(true); if (!LimbStrike(chargeAttackDamage, chargeAttackPoiseDamage)) ChargeHit(); }
+    private void ChargeHit() => TryDamagePlayerHitbox(chargeAttackDamage, chargeAttackPoiseDamage, chargeAttackHitboxOffset, chargeAttackHitboxSize);
 
     protected bool TryDamagePlayerHitbox(float damage, int poiseDamage, Vector3 localOffset, Vector3 boxSize)
     {
@@ -962,6 +1054,162 @@ public abstract class BaseEnemy : MonoBehaviour
     }
     #endregion
 
+    #region Limb hitboxes
+    [Header("Limb hitboxes")]
+    [Tooltip("For an enemy built like a man: its punches and kicks hit with the fist or foot itself, wherever the swing " +
+             "takes it, and not with a box in front of it. Off, they use the boxes above.")]
+    [SerializeField] protected bool limbHitboxes = false;
+    [Tooltip("How long the limb is live from the swing's hit moment, and how big it is (metres).")]
+    [SerializeField] protected float limbStrikeSeconds = 0.18f;
+    [SerializeField] protected float limbRadius = 0.5f;
+
+    private Transform[] _limbs; // its hands and feet
+    private Coroutine _limbStrike;
+
+    /// <summary>The blow lands with whichever hand or foot is out in front, for a moment from now. False if this enemy
+    /// has no such limbs (the caller uses its box).</summary>
+    protected bool LimbStrike(float damage, int poiseDamage, bool light = false)
+    {
+        if (!limbHitboxes || animator == null || !animator.isHuman || limbStrikeSeconds <= 0f) return false;
+        if (_limbs == null)
+        {
+            var found = new List<Transform>();
+            foreach (HumanBodyBones bone in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot })
+                if (animator.GetBoneTransform(bone) is Transform limb && limb != null) found.Add(limb);
+            _limbs = found.ToArray();
+        }
+        if (_limbs.Length == 0) return false;
+
+        // The one furthest out the way it's facing is the one it's hitting with.
+        Transform striking = _limbs[0];
+        foreach (Transform limb in _limbs)
+            if (Vector3.Dot(limb.position - transform.position, transform.forward) > Vector3.Dot(striking.position - transform.position, transform.forward)) striking = limb;
+
+        if (_limbStrike != null) StopCoroutine(_limbStrike);
+        _limbStrike = StartCoroutine(LimbRoutine(striking, damage, poiseDamage, light));
+        return true;
+    }
+
+    private IEnumerator LimbRoutine(Transform limb, float damage, int poiseDamage, bool light)
+    {
+        Vector3 last = limb.position;
+        for (float t = 0f; t < limbStrikeSeconds && !IsDead() && !isStunned && !isInHitStun; t += Time.deltaTime)
+        {
+            // Swept from where it was a frame ago, so a fast swing can't pass through him between two frames.
+            foreach (Collider hit in Physics.OverlapCapsule(last, limb.position, limbRadius, playerLayerMask))
+            {
+                if (!hit.CompareTag("Player")) continue;
+                if (playerHealth == null) playerHealth = hit.GetComponentInParent<PlayerHealth>();
+                if (playerHealth == null) continue;
+                float before = playerHealth.CurrentHealth;
+                playerHealth.TakeDamage(damage, poiseDamage, gameObject);
+                playerManager?.SetInCombat();
+                if (light && playerHealth.CurrentHealth < before) OnLightAttackLanded();
+                _limbStrike = null;
+                yield break; // once a swing
+            }
+            // (As its box did: another enemy the limb catches is knocked out of the fight for a moment.)
+            if (trapEnemiesOnHit && enemyTrapDuration > 0f)
+                foreach (Collider hit in Physics.OverlapCapsule(last, limb.position, limbRadius, enemyLayerMask))
+                {
+                    BaseEnemy other = hit.GetComponentInParent<BaseEnemy>();
+                    if (other != null && other != this && !other.IsDead()) other.ApplyStun(enemyTrapDuration);
+                }
+            last = limb.position;
+            yield return null;
+        }
+        _limbStrike = null;
+    }
+    #endregion
+
+    #region Own effects (FoeFx)
+    /// <summary>False for an enemy with effects all of its own (a boss): none of these play for it.</summary>
+    protected virtual bool OwnFx => true;
+    private GameObject _stunFx;
+    private bool _wasWindingUp;
+    private GameObject _chargeDust;
+
+    // Where its effects go: its middle, and the top of its head.
+    protected Vector3 Middle => TryGetComponent(out Collider body) ? body.bounds.center : transform.position + Vector3.up;
+    protected Vector3 Crown => TryGetComponent(out Collider body) ? new Vector3(body.bounds.center.x, body.bounds.max.y, body.bounds.center.z) : transform.position + Vector3.up * 2f;
+
+    // A glint as any attack of a pack fighter's begins (the tell), and dust behind it for as long as it charges.
+    private void TickOwnFx()
+    {
+        if (!OwnFx) return;
+        bool windingUp = isAttacking || isCharging;
+        if (windingUp && !_wasWindingUp && UsesAttackTokens) FoeFx.Play("Foe_Tell", Vector3.Lerp(Middle, Crown, 0.6f) + transform.forward * 0.4f, transform);
+        _wasWindingUp = windingUp;
+
+        if (isCharging && _chargeDust == null) _chargeDust = FoeFx.Play("Foe_Charge", transform.position, transform.rotation, transform);
+        else if (!isCharging && _chargeDust != null) { FoeFx.Fade(_chargeDust); _chargeDust = null; }
+    }
+
+    /// <summary>The sweep of a blow in front of it, as it lands.</summary>
+    protected void SwingFx(bool heavy, float reach = 1.3f)
+    {
+        if (OwnFx)
+            FoeFx.Play("Foe_Swing", Middle + transform.forward * reach, transform.rotation, null, heavy ? 1.5f : 1f);
+    }
+    #endregion
+
+    #region Evading
+    [Header("Reactions")]
+    [Tooltip("How often it steps off the line of a blow it sees coming (a heavy being charged at it). Only for enemies " +
+             "whose animator has the Evade_L / Evade_R states.")]
+    [SerializeField, Range(0f, 1f)] protected float evadeChance = 0.3f;
+    [SerializeField] protected float evadeDistance = 2.6f;
+    [SerializeField] protected float evadeSeconds = 0.3f;
+    [Tooltip("Seconds before it may try again, whether or not it stepped.")]
+    [SerializeField] protected float evadeCooldown = 5f;
+
+    private static readonly int AnimEvadeLeft = Animator.StringToHash("Evade_L"), AnimEvadeRight = Animator.StringToHash("Evade_R");
+    private float _nextEvade;
+    /// <summary>Stepping out of the way: it does nothing else until it's done.</summary>
+    public bool Evading { get; private set; }
+
+    /// <summary>
+    /// A blow's coming from there, along that way (the CombatDirector tells it): it may step to the side of it and a
+    /// little back. True if it did.
+    /// </summary>
+    public bool TryEvade(Vector3 from, Vector3 along)
+    {
+        if (IsDead() || !isAware || Evading || InPackMove || isStunned || isInHitStun || isAttacking || isCharging) return false;
+        if (animator == null || !animator.HasState(0, AnimEvadeLeft) || !navAgent.isOnNavMesh || Time.time < _nextEvade) return false;
+        _nextEvade = Time.time + evadeCooldown * Random.Range(0.8f, 1.3f);
+        if (Random.value > evadeChance) return false;
+
+        // To whichever side of the blow it already stands on, and back from where it comes.
+        Vector3 off = Vector3.ProjectOnPlane(transform.position - from, Vector3.up);
+        Vector3 side = Vector3.Cross(Vector3.up, Vector3.ProjectOnPlane(along, Vector3.up)).normalized;
+        if (Vector3.Dot(side, off) < 0f) side = -side;
+        Vector3 step = (side * 0.8f + off.normalized * 0.6f).normalized * evadeDistance;
+        if (NavMesh.Raycast(transform.position, transform.position + step, out NavMeshHit edge, NavMesh.AllAreas))
+            step = edge.position - transform.position; // as far as the floor goes
+        if (step.magnitude < 0.8f) return false;       // cornered: it stands
+
+        animator.CrossFadeInFixedTime(Vector3.Dot(step, transform.right) >= 0f ? AnimEvadeRight : AnimEvadeLeft, 0.05f, 0, 0f);
+        FoeFx.Play("Foe_Evade", transform.position, Quaternion.LookRotation(step.normalized));
+        StartCoroutine(Evade(step));
+        return true;
+    }
+
+    private IEnumerator Evade(Vector3 by)
+    {
+        Evading = true;
+        navAgent.isStopped = true;
+        navAgent.velocity = Vector3.zero;
+        for (float t = 0f; t < evadeSeconds && !IsDead() && !isStunned && !isInHitStun; t += Time.deltaTime)
+        {
+            if (navAgent.isOnNavMesh) navAgent.Move(by * (Time.deltaTime / evadeSeconds));
+            FacePlayer();
+            yield return null;
+        }
+        Evading = false;
+        if (!IsDead() && !isStunned && navAgent.isOnNavMesh) navAgent.isStopped = false;
+    }
+    #endregion
+
     #region Stun
     public virtual void ApplyStun(float duration)
     {
@@ -986,6 +1234,9 @@ public abstract class BaseEnemy : MonoBehaviour
         navAgent.isStopped = true;
         navAgent.velocity = Vector3.zero;
 
+        // Stars round its head for as long as it's out.
+        if (OwnFx) { _stunFx = FoeFx.Play("Foe_Stun", Crown + Vector3.up * 0.25f, transform); if (_stunFx != null) Destroy(_stunFx, duration); }
+
         yield return new WaitForSeconds(duration);
 
         isStunned = false;
@@ -994,17 +1245,90 @@ public abstract class BaseEnemy : MonoBehaviour
 
     protected virtual void EnterHitStun()
     {
-        if (!isInHitStun)
+        bool fresh = !isInHitStun;
+        if (fresh)
         {
             isInHitStun = true;
             hitStunTimer = 0f;
             isHitImmune = true;
             hitImmuneTimer = hitImmunityDuration;
-
-            animator?.SetTrigger(AnimHitReaction);
         }
         timeSinceLastHit = 0f;
+        Flinch(fresh);
     }
+
+    #region Flinching
+    [Header("Being hit")]
+    [Tooltip("How far a hit that makes it flinch shoves it, for a weight of 1: a light one, and a heavy. 0 for an enemy that's never moved (a boss).")]
+    [SerializeField] protected Vector2 hitKnockback = new Vector2(0.3f, 0.9f);
+
+    private static readonly int AnimFlinchFront = Animator.StringToHash("Flinch_Front"), AnimFlinchBack = Animator.StringToHash("Flinch_Back"),
+        AnimFlinchLeft = Animator.StringToHash("Flinch_Left"), AnimFlinchRight = Animator.StringToHash("Flinch_Right"),
+        AnimFlinchHeavy = Animator.StringToHash("Flinch_Heavy"), AnimFlinchHead = Animator.StringToHash("Flinch_Head");
+
+    private Vector3 _struckAlong;
+    private bool _struckHeavy;
+    private float _struckAt = -10f;
+
+    private HurtZone _struckZone;
+
+    /// <summary>The blow about to land (TakeDamage, next): which way it's travelling, whether it's a heavy one, and where
+    /// on it it lands. Whoever deals the damage says; with nothing said, it's taken as coming straight from the player,
+    /// to the body.</summary>
+    public void StruckFrom(Vector3 along, bool heavy, HurtZone zone = HurtZone.Body)
+    {
+        _struckAlong = Vector3.ProjectOnPlane(along, Vector3.up).normalized;
+        _struckHeavy = heavy;
+        _struckZone = zone;
+        _struckAt = Time.time;
+    }
+
+    // Reels the way the blow went: off the struck shoulder for one from a side, back for one from the front, forward for
+    // one from behind, and thrown back by a heavy. Enemies without those clips flinch the one way they have, once.
+    private void Flinch(bool fresh, float shoveScale = 1f)
+    {
+        Vector3 along = Time.time - _struckAt < 0.1f ? _struckAlong : Vector3.zero;
+        bool heavy = Time.time - _struckAt < 0.1f && _struckHeavy;
+        if (along == Vector3.zero && player != null) along = Vector3.ProjectOnPlane(transform.position - player.position, Vector3.up).normalized;
+
+        if (animator != null && animator.HasState(0, AnimFlinchFront))
+        {
+            float forward = Vector3.Dot(along, transform.forward), right = Vector3.Dot(along, transform.right);
+            bool head = Time.time - _struckAt < 0.1f && _struckZone == HurtZone.Head && animator.HasState(0, AnimFlinchHead);
+            int state = forward > 0.3f ? AnimFlinchBack                    // going its own way: from behind
+                : head ? AnimFlinchHead                                    // caught on the head: it snaps back
+                : heavy ? AnimFlinchHeavy
+                : right > 0.35f ? AnimFlinchLeft                           // going to its right: it caught its left side
+                : right < -0.35f ? AnimFlinchRight
+                : AnimFlinchFront;
+            animator.CrossFadeInFixedTime(state, 0.04f, 0, 0f);
+        }
+        else if (fresh) animator?.SetTrigger(AnimHitReaction);
+
+        float shove = (heavy ? hitKnockback.y : hitKnockback.x) * shoveScale / Mathf.Max(0.5f, weight);
+        if (shove > 0f) Knock(along * shove, 0.12f);
+    }
+
+    /// <summary>Moved that far over that long, along the floor, whatever it's doing (a hit's shove, a wave's push).</summary>
+    public void Knock(Vector3 by, float seconds)
+    {
+        if (IsDead() || !gameObject.activeInHierarchy || by == Vector3.zero) return;
+        StartCoroutine(KnockRoutine(by, seconds));
+    }
+
+    // Through nextPosition, which stops at the navmesh's edge: while it's flinching it moves by root motion, the agent's
+    // own position updates off, and Move() would do nothing.
+    private IEnumerator KnockRoutine(Vector3 by, float seconds)
+    {
+        for (float t = 0f; t < seconds && !IsDead(); t += Time.deltaTime)
+        {
+            if (navAgent == null || !navAgent.isOnNavMesh) yield break;
+            navAgent.nextPosition = transform.position + by * (Time.deltaTime / seconds);
+            transform.position = navAgent.nextPosition;
+            yield return null;
+        }
+    }
+    #endregion
 
     protected virtual void ExitHitStunWithImmunity()
     {
@@ -1053,6 +1377,30 @@ public abstract class BaseEnemy : MonoBehaviour
         if (maxHealth <= 0f)
             return 0f;
         return Mathf.Clamp01(currentHealth / maxHealth);
+    }
+
+    /// <summary>Given back that share of its full health (a priest's beam). Never past full, and nothing for the dead.</summary>
+    public void Mend(float share)
+    {
+        if (!IsDead()) currentHealth = Mathf.Min(maxHealth, currentHealth + maxHealth * share);
+    }
+
+    /// <summary>Nothing of the level between those two points.</summary>
+    protected bool Clear(Vector3 from, Vector3 to)
+    {
+        Vector3 along = to - from;
+        return along.sqrMagnitude < 0.0001f || !Physics.Raycast(from, along.normalized, along.magnitude, lineOfSightObstructionMask, QueryTriggerInteraction.Ignore);
+    }
+
+    /// <summary>How far from there, that way, before the level is in the way: at most that far.</summary>
+    protected float Reach(Vector3 from, Vector3 along, float most) =>
+        Physics.Raycast(from, along, out RaycastHit wall, most, lineOfSightObstructionMask, QueryTriggerInteraction.Ignore) ? wall.distance : most;
+
+    /// <summary>Nothing of the level between its eyes and there.</summary>
+    protected bool SeesPoint(Vector3 point)
+    {
+        Vector3 origin = transform.position + Vector3.up * lineOfSightHeight, to = point - origin;
+        return to.sqrMagnitude < 0.0001f || !Physics.Raycast(origin, to.normalized, to.magnitude, lineOfSightObstructionMask, QueryTriggerInteraction.Ignore);
     }
 
     public bool IsAttacking()

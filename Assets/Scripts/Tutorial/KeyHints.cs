@@ -35,6 +35,10 @@ public class KeyHints : MonoBehaviour
 
     public static bool Showing => _instance != null && _instance._group.alpha > 0.01f;
 
+    /// <summary>Player setting (Gameplay > Tutorial Hints): off, nothing outside the tutorial level itself explains a
+    /// gauntlet, the Twin Strike, a skill gem's button or the wrist socket. The tutorial level's own hints always show.</summary>
+    public static bool Enabled => PlayerPrefs.GetInt("TutorialHints", 1) == 1;
+
     /// <summary>Replaces whatever hint is up with these rows.</summary>
     public static void Show(params Row[] rows)
     {
